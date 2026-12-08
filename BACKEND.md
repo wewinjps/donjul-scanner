@@ -61,14 +61,29 @@ python3 server.py          # 0.0.0.0:8000
 
 집 PC라면 Cloudflare Tunnel 같은 것으로 https 주소를 붙여 `config.js` 에 넣으면 됩니다.
 
+## 지금 배포된 서버 (2026-12-09)
+
+| 항목 | 값 |
+| --- | --- |
+| 주소 | **https://donjul-api.onrender.com** |
+| 저장소 | `wewinjps/donjul-api` (Private) |
+| Render | 서비스 `donjul-api` · Free · Singapore · Python 3.12.6 |
+| 시작 명령 | `gunicorn server:app --bind 0.0.0.0:$PORT --timeout 60` |
+
+`server.py` 는 `app = A.app` 한 줄로 gunicorn 에 WSGI 앱을 노출한다(이 줄이 없으면
+`Failed to find attribute 'app' in 'server'` 로 배포가 실패한다).
+CORS 는 브라우저가 요청한 헤더(`Access-Control-Request-Headers`)를 그대로 되돌려 주므로
+사이트의 `Cache-Control: no-store` 요청도 통과한다.
+
 ## 확인 방법
 
 브라우저에서 직접 열어 보세요.
 
 ```
-https://<API서버>/api/health      → {"ok": true, ...}
-https://<API서버>/api/load        → {"app": {"name": "돈줄스캐너", ...}, ...}
-https://<API서버>/api/scan?d=test → 스캔 결과 14종목 (첫 호출은 5~10초)
+https://donjul-api.onrender.com/api/health      → {"ok": true, ...}
+https://donjul-api.onrender.com/api/load        → {"app": {"name": "돈줄스캐너", ...}, ...}
+https://donjul-api.onrender.com/api/rank?market=KR&sort=score → 실시간 87종목
+https://donjul-api.onrender.com/api/analyze?symbol=005930     → 삼성전자 180일 분석
 ```
 
 `Access-Control-Allow-Origin` 헤더가 붙어 있으면 사이트에서 바로 동작합니다.

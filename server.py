@@ -21,9 +21,14 @@ ALLOW_HOSTS = ("github.io", "localhost", "127.0.0.1")
 
 
 def _allow_preflight():
-    """브라우저 프리플라이트(OPTIONS)는 잠금·인원 게이트보다 먼저 통과."""
+    """브라우저 프리플라이트(OPTIONS)는 잠금·인원 게이트보다 먼저 통과.
+
+    허용 헤더는 브라우저가 요청한 목록(Access-Control-Request-Headers)을 그대로 되돌려 준다.
+    사이트가 Cache-Control: no-store 를 붙여 부르기 때문에 고정 목록으로는 막힌다.
+    """
     if request.method == "OPTIONS":
-        return ("", 204)
+        resp = ("", 204)
+        return resp
     return None
 
 
@@ -38,7 +43,8 @@ def _cors(resp):
         resp.headers["Access-Control-Allow-Origin"] = origin
         resp.headers["Vary"] = "Origin"
         resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-        resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        req_headers = (request.headers.get("Access-Control-Request-Headers") or "").strip()
+        resp.headers["Access-Control-Allow-Headers"] = req_headers or "Content-Type, Cache-Control, Pragma"
         resp.headers["Access-Control-Max-Age"] = "86400"
     resp.headers.setdefault("Cache-Control", "no-store")
     return resp
