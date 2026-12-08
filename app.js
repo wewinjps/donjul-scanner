@@ -902,14 +902,36 @@
     if (b) b.classList.toggle('on', !!S.autoRefresh);
   }
   function startAutoRefresh() {
-    setInterval(function () {
-      if (!S.autoRefresh || document.hidden) return;
-      if ((typeof LockUI !== 'undefined' && LockUI.isLocked && LockUI.isLocked()) ||
-          (typeof QuotaUI !== 'undefined' && QuotaUI.isClosed && QuotaUI.isClosed())) return;
-      loadRank();
-      loadScan();
-      if (S.market && Date.now() - (S.market._t || 0) > 60000) { S.market._t = Date.now(); loadMarket(); }
-    }, 45000);
+    var BASE = 15000;      // 15초마다 가벼운 시세·순위만
+    var SLOW = 30000;      // 실패·지연이면 자동으로 30초로 늦춘다
+    S.refreshMs = S.refreshMs || BASE;
+    function tick() {
+      var wait = S.refreshMs;
+      setTimeout(function () {
+        if (!S.autoRefresh || document.hidden ||
+            (typeof LockUI !== 'undefined' && LockUI.isLocked && LockUI.isLocked()) ||
+            (typeof QuotaUI !== 'undefined' && QuotaUI.isClosed && QuotaUI.isClosed())) {
+          tick();
+          return;
+        }
+        var ok = true;
+        Promise.all([
+          getJSON('api/rank?market=' + encodeURIComponent(S.mktFilter === 'all' ? autoMarket() : S.mktFilter) +
+                  '&sort=' + encodeURIComponent(S.rankSort)).then(function (d) {
+            if (d && d.items) { S.rank = d; renderRank(); } else ok = false;
+          }),
+          getJSON('api/scan').then(function (d) { if (d && d.items) renderScan(d); else ok = false; })
+        ]).then(function () {
+          S.refreshMs = ok ? BASE : SLOW;
+          if (Date.now() - (S.market && S.market._t || 0) > 60000) {
+            if (!S.market) S.market = {};
+            S.market._t = Date.now();
+            loadMarket();
+          }
+        }).catch(function () { S.refreshMs = SLOW; }).then(tick);
+      }, wait);
+    }
+    tick();
   }
 
   function bindRankTools() {
@@ -918,7 +940,7 @@
       S.autoRefresh = !S.autoRefresh;
       localStorage.setItem('cs.auto', S.autoRefresh ? '1' : '0');
       syncAutoRefresh();
-      toast(S.autoRefresh ? '실시간 자동갱신을 켰습니다 (45초)' : '실시간 자동갱신을 껐습니다');
+      toast(S.autoRefresh ? '실시간 자동갱신을 켰습니다 (15초)' : '실시간 자동갱신을 껐습니다');
       if (S.autoRefresh) { loadRank(); loadScan(); }
     });
     var bs = $('#rankSort');
