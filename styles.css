@@ -1298,3 +1298,16 @@ body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
   .rk-badges span:nth-child(n+2) { display: none; }
   .rk-name { font-size: 13.5px; }
 }
+.rk-score {
+  flex: none;
+  font-family: var(--f-n); font-size: 11px; font-weight: 700;
+  color: var(--amber);
+  background: var(--amber-dim);
+  border: 1px solid color-mix(in srgb, var(--amber) 34%, transparent);
+  border-radius: 6px; padding: 2px 6px; margin-left: 2px;
+}
+.rk-score.surge {
+  color: var(--surge); background: var(--surge-dim);
+  border-color: color-mix(in srgb, var(--surge) 48%, transparent);
+}
+@media (max-width: 430px) { .rk-score { font-size: 10px; padding: 1px 5px; } }

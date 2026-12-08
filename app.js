@@ -46,6 +46,7 @@
     rank: null,
     rankSort: 'score',
     rankPage: 0,
+    autoRefresh: localStorage.getItem('cs.auto') !== '0',
     market: null,
     news: null,
     newsFilter: 'all',
@@ -863,7 +864,8 @@
     var start = S.rankPage * per;
     var rows = items.slice(start, start + per);
     var mktLabel = (d.market === 'KR' ? '🇰🇷 한국장' : '🇺🇸 미국장');
-    $('#rankNote').textContent = mktLabel + ' · ' + (items.length ? (start + 1) + '~' + (start + rows.length) + '위 / ' + items.length : '0');
+    var tm = String(d.asOf || '').slice(11, 16);
+    $('#rankNote').textContent = mktLabel + ' · ' + (items.length ? (start + 1) + '~' + (start + rows.length) + '위 / ' + items.length : '0') + (tm ? ' · ' + tm + ' 갱신' : '');
     if (!rows.length) {
       el.innerHTML = '<div class="panel-pad muted sm">해당 구간에 종목이 없습니다. 다른 구간을 눌러 보세요.</div>';
       return;
@@ -882,6 +884,7 @@
           '<span class="rk-badges">' + (badges || '<span>⚡ AI 점수 ' + numTx(it.score, 0) + '</span>') + '</span></span>' +
         '<span class="rk-right"><span class="rk-px">' + priceTx(it.price, it.market) + '</span>' +
           '<span class="rk-chg ' + c + '">' + pctTx(it.changePct) + '</span></span>' +
+        '<span class="rk-score ' + (it.surgeOn ? 'surge' : '') + '">' + numTx(it.score, 0) + '점</span>' +
         '<span class="rk-sig">' + sig + '</span>' +
       '</button>';
     }).join('');
@@ -894,7 +897,30 @@
     });
   }
 
+  function syncAutoRefresh() {
+    var b = $('#autoRefresh');
+    if (b) b.classList.toggle('on', !!S.autoRefresh);
+  }
+  function startAutoRefresh() {
+    setInterval(function () {
+      if (!S.autoRefresh || document.hidden) return;
+      if ((typeof LockUI !== 'undefined' && LockUI.isLocked && LockUI.isLocked()) ||
+          (typeof QuotaUI !== 'undefined' && QuotaUI.isClosed && QuotaUI.isClosed())) return;
+      loadRank();
+      loadScan();
+      if (S.market && Date.now() - (S.market._t || 0) > 60000) { S.market._t = Date.now(); loadMarket(); }
+    }, 45000);
+  }
+
   function bindRankTools() {
+    var ar = $('#autoRefresh');
+    if (ar) ar.addEventListener('click', function () {
+      S.autoRefresh = !S.autoRefresh;
+      localStorage.setItem('cs.auto', S.autoRefresh ? '1' : '0');
+      syncAutoRefresh();
+      toast(S.autoRefresh ? '실시간 자동갱신을 켰습니다 (45초)' : '실시간 자동갱신을 껐습니다');
+      if (S.autoRefresh) { loadRank(); loadScan(); }
+    });
     var bs = $('#rankSort');
     if (bs) bs.addEventListener('click', function (e) {
       var b = e.target.closest('[data-sort]');
@@ -2762,6 +2788,8 @@
     buildQuick();
     bindSegs();
     bindRankTools();
+    syncAutoRefresh();
+    startAutoRefresh();
     loadRank();
     syncAutoBtn();
     startMarketClock();
