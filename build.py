@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 
+VERSION = "2.0.1"          # 자산 캐시를 확실히 갱신하기 위해 링크에 붙인다
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.environ.get("DONJUL_SRC") or "/workspace/products/stock-analyzer"
 COPY = ["app.js", "styles.css"]
@@ -55,8 +56,14 @@ def build_source():
     tag = '<script src="app.js"></script>'
     if tag not in page:
         raise SystemExit("index.html 에서 app.js 태그를 찾지 못했습니다")
-    page = page.replace(tag, '<script src="bridge.js"></script>\n' + tag +
-                        '\n<script src="pwa-install.js" defer></script>')
+    page = page.replace(tag, '<script src="bridge.js?v=%s"></script>\n<script src="app.js?v=%s"></script>' % (VERSION, VERSION) +
+                        '\n<script src="pwa-install.js?v=%s" defer></script>' % VERSION)
+
+    # 스타일·설정 스크립트도 버전을 붙여 예전 캐시가 화면을 붙잡지 않게 한다
+    page = page.replace('href="styles.css"', 'href="styles.css?v=%s"' % VERSION)
+    page = page.replace('href="standalone.css"', 'href="standalone.css?v=%s"' % VERSION)
+    page = page.replace('<script src="config.js"></script>', '<script src="config.js?v=%s"></script>' % VERSION)
+    page = page.replace('<script src="invite-gate.js"></script>', '<script src="invite-gate.js?v=%s"></script>' % VERSION)
     return page
 
 
