@@ -43,6 +43,9 @@
     symbol: localStorage.getItem('cs.symbol') || '005930',
     report: null,
     scan: null,
+    rank: null,
+    rankSort: 'score',
+    rankPage: 0,
     market: null,
     news: null,
     newsFilter: 'all',
@@ -139,6 +142,8 @@
       if (autoMarket() !== S.mktFilter) {
         applyAutoMarket(true);
         if (S.scan) renderScan(S.scan);
+        S.rankPage = 0;
+        loadRank();
         if (S.news && S.view === 'news') renderNews();
         buildQuick();
         toast(marketLabel(S.mktFilter) + ' 시간으로 자동 전환했습니다.');
@@ -162,6 +167,8 @@
         syncAutoBtn();
         syncSegs();
         if (S.scan) renderScan(S.scan);
+        S.rankPage = 0;
+        loadRank();
         if (S.news) renderNews();
         buildQuick();
         if (S.universe.length) renderSuggest($('#searchInput').value || '');
@@ -836,6 +843,80 @@
       '<div class="panel panel-pad muted sm">중립 구간 종목이 없습니다.</div>';
 
     bindCards($('#v-scan'));
+  }
+
+  /* ───────────── 실시간 순위 (1~100 한 줄) ───────────── */
+  function loadRank() {
+    var m = S.mktFilter === 'all' ? autoMarket() : S.mktFilter;
+    return getJSON('api/rank?market=' + encodeURIComponent(m) + '&sort=' + encodeURIComponent(S.rankSort))
+      .then(function (d) {
+        if (d && d.items) { S.rank = d; renderRank(); }
+        else throw new Error('rank');
+      })
+      .catch(function () {
+        var el = $('#rankList');
+        if (el) el.innerHTML = '<div class="panel-pad muted sm">순위를 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.</div>';
+      });
+  }
+
+  function renderRank() {
+    var el = $('#rankList');
+    var d = S.rank;
+    if (!el || !d) return;
+    var items = d.items || [];
+    var per = 30;
+    var start = S.rankPage * per;
+    var rows = items.slice(start, start + per);
+    var mktLabel = (d.market === 'KR' ? '🇰🇷 한국장' : '🇺🇸 미국장');
+    $('#rankNote').textContent = mktLabel + ' · ' + (items.length ? (start + 1) + '~' + (start + rows.length) + '위 / ' + items.length : '0');
+    if (!rows.length) {
+      el.innerHTML = '<div class="panel-pad muted sm">해당 구간에 종목이 없습니다. 다른 구간을 눌러 보세요.</div>';
+      return;
+    }
+    el.innerHTML = rows.map(function (it) {
+      var c = dirCls(it.changePct);
+      var sig = it.surgeOn ? '🟣' : (it.signal === 'up' ? '🔴' : '🔵');
+      var badges = (it.badges || []).map(function (b) {
+        var cls = /유입/.test(b) ? 'up' : (/급증|상위/.test(b) ? 'surge' : '');
+        return '<span class="' + cls + '">' + esc(b) + '</span>';
+      }).join('');
+      return '<button class="rk ' + (it.surgeOn ? 'surge ' : '') + (it.rank <= 3 ? 'top3' : '') +
+        '" data-sym="' + esc(it.symbol) + '">' +
+        '<span class="rk-no">' + it.rank + '</span>' +
+        '<span class="rk-main"><span class="rk-name">' + esc(it.name) + '<em>' + esc(it.code || '') + '</em></span>' +
+          '<span class="rk-badges">' + (badges || '<span>수급·모멘텀 ' + numTx(it.score, 0) + '점</span>') + '</span></span>' +
+        '<span class="rk-right"><span class="rk-px">' + priceTx(it.price, it.market) + '</span>' +
+          '<span class="rk-chg ' + c + '">' + pctTx(it.changePct) + '</span></span>' +
+        '<span class="rk-sig">' + sig + '</span>' +
+      '</button>';
+    }).join('');
+    $$('#rankList .rk').forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.symbol = b.dataset.sym;
+        showView('chart');
+        loadReport(S.symbol);
+      });
+    });
+  }
+
+  function bindRankTools() {
+    var bs = $('#rankSort');
+    if (bs) bs.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sort]');
+      if (!b) return;
+      S.rankSort = b.dataset.sort;
+      $$('#rankSort [data-sort]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      loadRank();
+    });
+    var pg = $('#rankPage');
+    if (pg) pg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-p]');
+      if (!b) return;
+      S.rankPage = Number(b.dataset.p);
+      $$('#rankPage [data-p]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      renderRank();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 
   /* ───────────── news ───────────── */
@@ -2656,7 +2737,7 @@
   function refreshAll() {
     if (LockUI.isLocked()) { LockUI.recheck(); return; }
     busy(true);
-    Promise.all([loadMarket(), loadScan(), loadNews()]).then(function () { busy(false); });
+    Promise.all([loadMarket(), loadScan(), loadNews(), loadRank()]).then(function () { busy(false); });
     if (S.report) loadReport(S.report.symbol); else loadReport(S.symbol);
   }
   $('#btnRefresh').addEventListener('click', function () {
@@ -2685,6 +2766,8 @@
     applyAutoMarket(true);
     buildQuick();
     bindSegs();
+    bindRankTools();
+    loadRank();
     syncAutoBtn();
     startMarketClock();
     var ab = $('#msAuto');

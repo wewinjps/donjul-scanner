@@ -878,6 +878,51 @@
     });
   }
 
+  /* ── 미리보기: 실시간 순위 예시 100선 ─────────────────── */
+  var RK_KR = ['삼성전자','SK하이닉스','LG에너지솔루션','삼성바이오로직스','현대차','기아','셀트리온','POSCO홀딩스',
+    'NAVER','카카오','KB금융','신한지주','하나금융지주','삼성SDI','LG화학','삼성물산','현대모비스','SK이노베이션',
+    '한화에어로스페이스','한화오션','HD현대중공업','삼성중공업','두산에너빌리티','에코프로','에코프로비엠','엘앤에프',
+    '포스코퓨처엠','크래프톤','엔씨소프트','하이브','오리온','아모레퍼시픽','LG생활건강','한국전력','SK텔레콤','KT',
+    'LG유플러스','삼성전기','LG이노텍','SK','GS','롯데케미칼','한미약품','유한양행','대웅제약','GC녹십자','알테오젠',
+    'HLB','에이비엘바이오','카카오뱅크','카카오페이','위메이드','컴투스','펄어비스','삼성생명','삼성화재','DB손해보험',
+    '현대해상','미래에셋증권','한국금융지주','키움증권','현대제철','동국제강','고려아연','풍산','일진머티리얼즈','후성',
+    '천보','솔브레인','동진쎄미켐','원익IPS','주성엔지니어링','이오테크닉스','리노공업','파크시스템스','클래시스','휴젤',
+    '메디톡스','제넥신','셀트리온제약','HK이노엔','종근당','광동제약','동아쏘시오홀딩스','태광산업','효성','효성첨단소재',
+    '한국타이어','금호타이어','만도','한온시스템','현대글로비스','CJ대한통운','한진','대한항공','아시아나항공','HMM'];
+  var RK_US = ['엔비디아','테슬라','AMD','마이크론','TSMC','브로드컴','애플','마이크로소프트','메타','알파벳 A',
+    '아마존','팔란티어','인텔','넷플릭스','오라클','세일즈포스','어도비','코인베이스','스트래티지','우버','쇼피파이',
+    '알리바바','니오','리비안','소파이','로빈후드','슈퍼마이크로','암 홀딩스','퀄컴','마벨','SOXL 3X','SOXS 3X 인버스',
+    'USA 레어 어스','일라이 릴리','유나이티드헬스','JP모간','엑손모빌','보잉','월트디즈니','비자','월마트'];
+
+  function rankRows(market) {
+    var names = market === 'KR' ? RK_KR : RK_US;
+    var rows = names.map(function (nm) {
+      var rnd = mulberry32(seedOf(nm) ^ 0x2f6e2b1);
+      var price = market === 'KR' ? Math.round(1200 + rnd() * 480000) : Math.round((3 + rnd() * 420) * 100) / 100;
+      var chg = Math.round((rnd() - 0.42) * 13 * 100) / 100;
+      var flowPts = rnd();
+      var badges = [];
+      if (flowPts > 0.72) badges.push('외인·기관 유입');
+      else if (flowPts > 0.52) badges.push('기관 유입');
+      else if (flowPts < 0.18) badges.push('순유출');
+      if (rnd() > 0.75) badges.push('거래대금 상위');
+      else if (rnd() > 0.7) badges.push('거래량 급증');
+      var score = Math.round(Math.min(100, Math.abs(chg) * 5 + (chg > 0 ? 12 : 0) +
+        (flowPts > 0.72 ? 26 : flowPts > 0.52 ? 14 : 0) + rnd() * 12));
+      return {
+        symbol: market === 'KR' ? String(100000 + Math.floor(rnd() * 899999)) : nm,
+        code: market === 'KR' ? String(100000 + Math.floor(rnd() * 899999)) : nm,
+        name: nm, market: market, price: price, changePct: chg,
+        score: score, surge: score, surgeOn: score >= 70,
+        signal: score >= 70 ? 'surge' : (chg > 0 ? 'up' : 'risk'),
+        badges: badges
+      };
+    });
+    rows.sort(function (a, b) { return b.score - a.score; });
+    rows.forEach(function (r, i) { r.rank = i + 1; });
+    return rows;
+  }
+
   /* ── 데모 인원 제한 (이 브라우저 안에서만) ─────────────── */
   function st(key, def) {
     try {
@@ -1015,6 +1060,16 @@
         failed: [],
         rule: '점수 = 등락률·이동평균 배열·RSI·MACD·거래량비율·이격도를 가중 합산(0~100). 62점 이상 상승 모멘텀 후보, 38점 이하 하락·과열 주의.'
       });
+    }
+    if (path === 'rank') {
+      var mk = (arg('market') || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
+      var st = arg('sort') || 'score';
+      var rr = rankRows(mk);
+      if (st === 'change') rr = rr.slice().sort(function (a, b) { return b.changePct - a.changePct; });
+      else if (st === 'surge') rr = rr.slice().sort(function (a, b) { return b.surge - a.surge; });
+      rr.forEach(function (r, i) { r.rank = i + 1; });
+      return json({ ok: true, asOf: asOf, market: mk, sort: st, count: rr.length, items: rr,
+                    note: '미리보기 예시 순위입니다.' });
     }
     if (path === 'news') {
       return json({ asOf: asOf, scope: arg('scope') || 'all', items: newsFeed() });

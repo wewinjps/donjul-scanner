@@ -14,11 +14,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="돈줄스캐너">
 <meta name="format-detection" content="telephone=no">
-<script src="config.js?v=2.0.3"></script>
-<script src="invite-gate.js?v=2.0.3"></script>
+<script src="config.js?v=2.0.4"></script>
+<script src="invite-gate.js?v=2.0.4"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=2.0.3">
-<link rel="stylesheet" href="standalone.css?v=2.0.3">
+<link rel="stylesheet" href="styles.css?v=2.0.4">
+<link rel="stylesheet" href="standalone.css?v=2.0.4">
 </head>
 <body>
 
@@ -190,22 +190,22 @@
       <div class="scan-list" id="listSurge" style="margin-top:8px"></div>
 
       <div class="sec-head">
-        <span class="sec-idx">01</span><span class="sec-title">상승 모멘텀 후보</span>
-        <span class="sec-note">MOMENTUM</span>
+        <span class="sec-idx">01</span><span class="sec-title">실시간 순위</span>
+        <span class="sec-note" id="rankNote">1~100</span>
       </div>
-      <div class="scan-list" id="listUp"></div>
-
-      <div class="sec-head">
-        <span class="sec-idx">02</span><span class="sec-title">하락·과열 주의</span>
-        <span class="sec-note">RISK</span>
+      <div class="rank-tools">
+        <div class="ch-row" id="rankSort">
+          <button class="ch-btn on" data-sort="score">수급·모멘텀</button>
+          <button class="ch-btn" data-sort="surge">🟣 급등</button>
+          <button class="ch-btn" data-sort="change">📈 상승률</button>
+        </div>
+        <div class="seg2" id="rankPage">
+          <button class="on" data-p="0">1~30</button>
+          <button data-p="1">31~60</button>
+          <button data-p="2">61~100</button>
+        </div>
       </div>
-      <div class="scan-list" id="listRisk"></div>
-
-      <div class="sec-head">
-        <span class="sec-idx">03</span><span class="sec-title">중립·관망</span>
-        <span class="sec-note">WATCH</span>
-      </div>
-      <div class="scan-list" id="listWatch"></div>
+      <div class="rank-list" id="rankList"></div>
 
       <div class="disclaimer">
         <b>점수 산출</b> — 등락률·이동평균 배열(5/20/60일)·RSI(14)·MACD·거래량 비율·20일선 이격도를 가중 합산한 0~100점입니다.
@@ -540,8 +540,8 @@
   </div>
 </div>
 
-<script src="bridge.js?v=2.0.3"></script>
-<script src="app.js?v=2.0.3"></script>
-<script src="pwa-install.js?v=2.0.3" defer></script>
+<script src="bridge.js?v=2.0.4"></script>
+<script src="app.js?v=2.0.4"></script>
+<script src="pwa-install.js?v=2.0.4" defer></script>
 </body>
 </html>
