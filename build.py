@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""돈줄스캐너 — 정적 웹(PWA) 빌드.
+"""돈줄스캐너 — 정적 웹 빌드(카카오톡 인앱 전용 + 2중 잠금).
 
 피클 미니앱 원본(products/stock-analyzer/)의 index.html·app.js·styles.css 를 그대로 복사하고,
 정적 호스팅에 필요한 것만 덧붙인다.
-  · <head> : manifest / apple-touch-icon / iOS·안드로이드 설치 메타 / standalone.css
-  · app.js 앞 : bridge.js   (api/... 를 백엔드로 넘기거나, 없으면 내장 예시 데이터로 답한다)
-  · app.js 뒤 : pwa-install.js (홈 화면 설치 배너 + 서비스워커 등록)
+  · <head> : 아이콘·봇 차단(noindex) · 서비스워커/캐시 정리(설치 차단) · config.js · invite-gate.js
+  · app.js 자리 : 잠금을 통과한 창에서만 bridge.js → app.js → admin-room.js 를 불러오는 로더
+  · manifest.json 링크·pwa-install.js 는 넣지 않는다(바탕화면 앱 설치 차단).
 
 실행: python3 build.py          (빌드)
       python3 build.py --check  (원본과 같은지만 확인, 쓰지 않음)
@@ -15,22 +15,48 @@ import os
 import shutil
 import sys
 
-VERSION = "2.0.8"          # 자산 캐시를 확실히 갱신하기 위해 링크에 붙인다
+VERSION = "3.1.0"          # 자산 캐시를 확실히 갱신하기 위해 링크에 붙인다
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.environ.get("DONJUL_SRC") or "/workspace/products/stock-analyzer"
 COPY = ["app.js", "styles.css"]
 
-HEAD_EXTRA = """<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+HEAD_EXTRA = """<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="application-name" content="돈줄스캐너">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="돈줄스캐너">
 <meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<script>
+/* 바탕화면 앱(PWA) 설치 차단 — 이전 버전이 남긴 서비스워커·캐시를 모두 지운다.
+   (여기서 등록하지 않으므로 새로 깔리는 일도 없다) */
+(function () {
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+  try {
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (ks) {
+        ks.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+})();
+</script>
 <script src="config.js"></script>
 <script src="invite-gate.js"></script>"""
+
+LOADER = """<script>
+/* 잠금을 통과하기 전에는 앱 본체(시세·차트·AI) 코드를 아예 불러오지 않는다.
+   카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
+(function () {
+  if (document.documentElement.classList.contains('djs-locked')) return;
+  document.write('<scr' + 'ipt src="bridge.js?v=%(v)s"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=%(v)s"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=%(v)s"></scr' + 'ipt>');
+})();
+</script>""" % {"v": VERSION}
 
 
 def md5(p):
@@ -56,8 +82,7 @@ def build_source():
     tag = '<script src="app.js"></script>'
     if tag not in page:
         raise SystemExit("index.html 에서 app.js 태그를 찾지 못했습니다")
-    page = page.replace(tag, '<script src="bridge.js?v=%s"></script>\n<script src="app.js?v=%s"></script>' % (VERSION, VERSION) +
-                        '\n<script src="pwa-install.js?v=%s" defer></script>' % VERSION)
+    page = page.replace(tag, LOADER)
 
     # 스타일·설정 스크립트도 버전을 붙여 예전 캐시가 화면을 붙잡지 않게 한다
     page = page.replace('href="styles.css"', 'href="styles.css?v=%s"' % VERSION)
@@ -96,7 +121,7 @@ def main():
         print("copy  %-12s %s" % (name, "갱신" if name in drift else "그대로"))
     print("build %-12s %s" % ("index.html", "갱신" if page_changed else "그대로"))
 
-    need = ["manifest.json", "sw.js", "bridge.js", "invite-gate.js", "pwa-install.js", "standalone.css",
+    need = ["manifest.json", "sw.js", "bridge.js", "invite-gate.js", "admin-room.js", "pwa-install.js", "standalone.css",
             "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png",
             "icons/apple-touch-icon-180.png"]
     missing = [n for n in need if not os.path.exists(os.path.join(HERE, n))]

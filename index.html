@@ -5,20 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070a">
 <meta name="description" content="돈이 흐르는 줄을 먼저 읽는 주식분석기. 실시간 시세·수급·기술적 지표를 한 화면에, 상승 모멘텀과 과열 위험을 자동 구분.">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="application-name" content="돈줄스캐너">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="돈줄스캐너">
 <meta name="format-detection" content="telephone=no">
-<script src="config.js?v=2.0.8"></script>
-<script src="invite-gate.js?v=2.0.8"></script>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<script>
+/* 바탕화면 앱(PWA) 설치 차단 — 이전 버전이 남긴 서비스워커·캐시를 모두 지운다.
+   (여기서 등록하지 않으므로 새로 깔리는 일도 없다) */
+(function () {
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+  try {
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (ks) {
+        ks.forEach(function (k) { try { caches.delete(k); } catch (e) {} });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+})();
+</script>
+<script src="config.js?v=3.1.0"></script>
+<script src="invite-gate.js?v=3.1.0"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=2.0.8">
-<link rel="stylesheet" href="standalone.css?v=2.0.8">
+<link rel="stylesheet" href="styles.css?v=3.1.0">
+<link rel="stylesheet" href="standalone.css?v=3.1.0">
 </head>
 <body>
 
@@ -518,19 +533,45 @@
     </div>
     <button class="btn ghost" id="adminChangePin" style="width:100%;margin-top:8px">PIN 변경</button>
 
-    <div class="admin-sep"><span>카톡 전용 초대 링크</span></div>
+    <div id="roomBlock" hidden>
+      <div class="admin-sep"><span>방 입장 비밀번호 (2차 잠금)</span></div>
+      <div class="spread" style="gap:8px;margin-bottom:8px">
+        <div class="grow">
+          <div class="xs dim">현재 방 비밀번호</div>
+          <div class="b mono" id="roomPwNow" style="font-size:16px;margin-top:2px;letter-spacing:.18em">••••</div>
+        </div>
+        <span class="chip on-state" id="roomState">확인 중</span>
+      </div>
+      <div class="xs dim" style="line-height:1.7;margin-bottom:8px">
+        카카오톡 링크로 들어온 사람도 이 비밀번호를 한 번 더 넣어야 열립니다. 보기·변경하려면 관리자 PIN을 넣어 주세요.
+      </div>
+      <div class="row" style="gap:8px;margin-bottom:8px">
+        <input class="input pin-input" id="roomAdminPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" spellcheck="false" placeholder="관리자 PIN">
+        <button class="btn ghost admin-inline-btn" id="roomReveal">보기</button>
+      </div>
+      <div class="row" style="gap:8px">
+        <input class="input" id="roomNewPw" type="text" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false" placeholder="새 방 비밀번호 (숫자 4~8자리)">
+        <button class="btn ghost admin-inline-btn" id="roomSave">변경</button>
+      </div>
+      <div class="row" style="gap:8px;margin-top:8px">
+        <button class="btn ghost grow" id="roomToggle">2차 잠금 끄기</button>
+      </div>
+      <div class="form-note" id="roomOut" hidden></div>
+      <div class="xs dim" style="margin-top:8px;line-height:1.7">
+        여기서 바꾼 값은 <b>이 브라우저</b>에 바로 적용됩니다. 방 사람 전부에게 적용하려면
+        배포된 <b>config.js</b> 의 <b>DONJUL_ROOM_PW</b> 값을 바꿔 다시 올리면 됩니다.
+      </div>
+    </div>
+
+    <div class="admin-sep"><span>카카오톡 전용 초대 링크</span></div>
     <div class="xs dim" style="line-height:1.7;margin-bottom:8px">
-      이 링크를 가진 사람만 앱을 열 수 있습니다. 코드를 바꾸면 <b>기존 링크는 무효</b>가 됩니다.
-      (초대 설정은 이 브라우저 기준이며, 모든 사람에게 적용하려면 배포된 코드도 같게 바꾸면 됩니다.)
+      이 앱은 <b>카카오톡 안에서 아래 링크를 눌렀을 때만</b> 열립니다. 일반 브라우저 주소창·주소 복사·
+      바탕화면 바로가기로는 차단 화면만 보입니다. (끄기 기능은 없습니다.)
+      링크 코드를 바꾸려면 배포된 <b>config.js</b> 의 <b>DONJUL_INVITE</b> 값을 바꿔 다시 올리면 됩니다.
     </div>
     <div class="input" id="inviteUrlBox" style="font-size:11px;line-height:1.6;word-break:break-all;user-select:all;padding:9px 10px">–</div>
     <div class="row" style="gap:8px;margin-top:8px">
-      <button class="btn grow" id="inviteCopy">링크 복사</button>
-      <button class="btn ghost grow" id="inviteToggle">초대 끄기</button>
-    </div>
-    <div class="row" style="gap:8px;margin-top:8px">
-      <input class="input" id="inviteCode" placeholder="새 초대 코드 (4자 이상)" autocomplete="off" spellcheck="false">
-      <button class="btn ghost admin-inline-btn" id="inviteSave">코드 교체</button>
+      <button class="btn grow" id="inviteCopy">카톡용 링크 복사</button>
     </div>
     <div class="form-note" id="inviteOut" hidden></div>
 
@@ -541,8 +582,15 @@
   </div>
 </div>
 
-<script src="bridge.js?v=2.0.8"></script>
-<script src="app.js?v=2.0.8"></script>
-<script src="pwa-install.js?v=2.0.8" defer></script>
+<script>
+/* 잠금을 통과하기 전에는 앱 본체(시세·차트·AI) 코드를 아예 불러오지 않는다.
+   카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
+(function () {
+  if (document.documentElement.classList.contains('djs-locked')) return;
+  document.write('<scr' + 'ipt src="bridge.js?v=3.1.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.1.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.1.0"></scr' + 'ipt>');
+})();
+</script>
 </body>
 </html>

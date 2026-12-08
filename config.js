@@ -14,10 +14,23 @@ window.DONJUL_API = "";
 window.DONJUL_ADMIN_PIN = "100458";
 
 
-/* ── 카톡 전용 초대 게이트 ────────────────────────────────
-   ON=true 이면 ?invite=<코드> 없이 들어온 사람은 차단 화면만 본다.
-   관리자 PIN(100458)으로는 언제든 들어올 수 있다.
-   코드를 바꾸려면 아래 값을 바꿔 다시 배포한다(이미 뿌린 링크가 즉시 무효). */
+/* ── 카카오톡 인앱 전용 잠금 ───────────────────────────────
+   이 앱은 카카오톡 안에서 ?invite=<코드> 링크로 들어왔을 때만 열린다.
+   · 주소의 invite 값 == DONJUL_INVITE
+   · navigator.userAgent 에 KAKAOTALK 포함(대소문자 무관)
+   둘 다 맞아야 앱 화면이 열리고, 입장 여부는 sessionStorage 에만 남는다(창 닫으면 초기화).
+   일반 브라우저·주소 복사·바탕화면 바로가기·?invite 없이 열기는 모두 차단 화면만 보인다.
+   관리자 PIN(100458)은 어디서든 통과한다(대표님 본인용).
+   코드를 바꾸려면 아래 값을 바꿔 다시 배포한다(이미 뿌린 링크가 즉시 무효).
+   ※ DONJUL_INVITE_ON 은 예전 이름과의 호환용으로만 남겨 둔다(항상 켜짐 고정). */
 window.DONJUL_INVITE = "donjul-vip-2026";
 window.DONJUL_INVITE_ON = true;
+
+/* ── 2차 잠금 · 방 입장 비밀번호 ─────────────────────────────
+   카카오톡 링크로 들어온 사람도 이 비밀번호를 한 번 더 넣어야 열린다.
+   방 공지에 이 비밀번호를 적어 두고, 바꿀 때는 아래 값만 바꿔 다시 배포하면 된다.
+   관리자 PIN(100458)을 넣어도 바로 통과한다. */
+window.DONJUL_ROOM_PW = "1004";
+window.DONJUL_ROOM_ON = true;
+
 window.DONJUL_SITE = "https://wewinjps.github.io/donjul-scanner/";
