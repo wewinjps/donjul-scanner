@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070a">
+<meta name="description" content="돈이 흐르는 줄을 먼저 읽는 주식분석기. 실시간 시세·수급·기술적 지표를 한 화면에, 상승 모멘텀과 과열 위험을 자동 구분.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="application-name" content="돈줄스캐너">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="돈줄스캐너">
+<meta name="format-detection" content="telephone=no">
+<title>돈줄스캐너</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="standalone.css">
+</head>
+<body>
+
+<div class="loading-bar" id="loadingBar" hidden></div>
+
+<div class="app">
+
+  <header class="hdr">
+    <div class="hdr-in">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M2.4 6.6V4a1.6 1.6 0 0 1 1.6-1.6h2.6M13.4 2.4H16A1.6 1.6 0 0 1 17.6 4v2.6M17.6 13.4V16a1.6 1.6 0 0 1-1.6 1.6h-2.6M6.6 17.6H4A1.6 1.6 0 0 1 2.4 16v-2.6"
+                  stroke="#f7b32b" stroke-width="1.15" stroke-linecap="round" opacity=".5"/>
+            <path d="M4.4 12.7l3.2-3.8 2.4 2.1 4.5-5.4" stroke="#f7b32b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M11.4 5.3h3.2v3.2" stroke="#f7b32b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-tx">
+          <div class="brand-name">돈줄스캐너</div>
+          <div class="brand-sub">돈줄을 먼저 읽는 주식분석기 · 참고용 정보</div>
+        </div>
+      </div>
+      <div class="hdr-tools">
+        <button class="icon-btn" id="btnRefresh" title="새로고침" aria-label="새로고침">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnKey" title="AI 키 설정" aria-label="AI 키 설정">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v3M20 12v2"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnLock" title="관리자 잠금" aria-label="관리자 잠금 설정">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4.5" y="10" width="15" height="10.5" rx="2.2"/><path d="M8 10V7.2a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.2"/><path d="M12 16.2v1.6"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnTheme" title="라이트/다크" aria-label="테마 전환">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="tickers" id="tickers">
+      <div class="tk"><span class="tk-name">시세 불러오는 중</span><span class="tk-val skel">0000.00</span></div>
+      <div class="tk"><span class="tk-name">KOSPI</span><span class="tk-val skel">0000.00</span></div>
+      <div class="tk"><span class="tk-name">NASDAQ</span><span class="tk-val skel">0000.00</span></div>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ═══ 1. SCAN ═══ -->
+    <section class="view on" id="v-scan">
+      <div class="scan-stats" id="scanStats">
+        <div class="stat up"><div class="stat-k">상승 모멘텀 후보</div><div class="stat-v skel">00</div></div>
+        <div class="stat watch"><div class="stat-k">중립·관망</div><div class="stat-v skel">00</div></div>
+        <div class="stat down"><div class="stat-k">하락·과열 주의</div><div class="stat-v skel">00</div></div>
+      </div>
+
+      <div class="panel panel-pad" id="scanBrief">
+        <div class="row wrap" style="gap:8px;margin-bottom:6px">
+          <span class="chip amber" id="scanSource">실시간 스캔</span>
+          <span class="xs dim" id="scanAsOf">–</span>
+          <span class="chip" id="quotaChip" style="margin-left:auto">무료 베타 확인 중</span>
+        </div>
+        <ul class="bullets" id="scanBullets"><li class="skel">시장 데이터를 불러오는 중입니다</li></ul>
+      </div>
+
+      <div class="sec-head">
+        <span class="sec-idx">01</span><span class="sec-title">상승 모멘텀 후보</span>
+        <span class="sec-note">MOMENTUM</span>
+      </div>
+      <div class="scan-list" id="listUp"></div>
+
+      <div class="sec-head">
+        <span class="sec-idx">02</span><span class="sec-title">하락·과열 주의</span>
+        <span class="sec-note">RISK</span>
+      </div>
+      <div class="scan-list" id="listRisk"></div>
+
+      <div class="sec-head">
+        <span class="sec-idx">03</span><span class="sec-title">중립·관망</span>
+        <span class="sec-note">WATCH</span>
+      </div>
+      <div class="scan-list" id="listWatch"></div>
+
+      <div class="disclaimer">
+        <b>점수 산출</b> — 등락률·이동평균 배열(5/20/60일)·RSI(14)·MACD·거래량 비율·20일선 이격도를 가중 합산한 0~100점입니다.
+        62점 이상은 상승 모멘텀 후보, 38점 이하는 하락·과열 주의로 자동 구분됩니다. 본 화면은 참고용 정보이며 투자 권유가 아닙니다.
+      </div>
+    </section>
+
+    <!-- ═══ 2. NEWS ═══ -->
+    <section class="view" id="v-news">
+      <div class="sec-head">
+        <span class="sec-idx">01</span><span class="sec-title">실시간 이슈 체크</span>
+        <span class="sec-note" id="newsAsOf">–</span>
+      </div>
+      <div class="filters" id="newsFilters">
+        <button class="chip chip-btn on" data-f="all">전체</button>
+        <button class="chip chip-btn" data-f="kr">한국</button>
+        <button class="chip chip-btn" data-f="us">미국</button>
+        <button class="chip chip-btn" data-f="반도체">반도체</button>
+        <button class="chip chip-btn" data-f="AI">AI</button>
+        <button class="chip chip-btn" data-f="금리·연준">금리·연준</button>
+        <button class="chip chip-btn" data-f="수급">수급</button>
+        <button class="chip chip-btn" data-f="방산·조선">방산·조선</button>
+      </div>
+      <div class="panel" id="newsFeed" style="margin-top:10px">
+        <div class="panel-pad muted sm">뉴스를 불러오는 중입니다…</div>
+      </div>
+      <div class="disclaimer">
+        뉴스는 네이버 금융 공개 뉴스 피드에서 종목별로 수집해 중복을 제거한 것입니다. 기사 제목·요약의 저작권은 각 언론사에 있으며,
+        원문은 링크로 연결됩니다. 키워드 태그와 영향 종목은 제목·요약의 단어를 규칙으로 매칭한 자동 분류입니다.
+      </div>
+    </section>
+
+    <!-- ═══ 3. CHART / ANALYZE ═══ -->
+    <section class="view" id="v-chart">
+      <div class="search-wrap">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/>
+          </svg>
+          <input id="searchInput" type="search" placeholder="종목명 · 코드(005930) · 미국 티커(NVDA)" autocomplete="off" enterkeyhint="search">
+          <button class="chip chip-btn" id="btnSearch">분석</button>
+        </div>
+        <div class="suggest" id="suggest" hidden></div>
+      </div>
+      <div class="quick" id="quickChips"></div>
+
+      <div id="chartBody" style="margin-top:10px">
+        <div class="panel panel-pad">
+          <div class="muted sm">종목을 검색하거나 위 칩을 눌러 분석을 시작하세요.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 4. STRATEGY ═══ -->
+    <section class="view" id="v-strategy">
+      <div class="row wrap" style="gap:6px;margin-bottom:10px">
+        <span class="chip amber" id="strSymbol">–</span>
+        <button class="chip chip-btn" id="strGoChart">차트 보기 →</button>
+        <span class="xs dim" style="margin-left:auto" id="strAsOf">–</span>
+      </div>
+      <div id="strategyBody">
+        <div class="panel panel-pad muted sm">분석할 종목을 먼저 선택해 주세요.</div>
+      </div>
+    </section>
+
+    <!-- ═══ 5. HELP ═══ -->
+    <section class="view" id="v-help">
+      <div class="sec-head">
+        <span class="sec-idx">AI</span><span class="sec-title">돈줄 도우미</span>
+        <span class="sec-note">용어·지표·앱 사용</span>
+      </div>
+      <div class="panel panel-pad" style="padding-bottom:10px">
+        <div class="chat" id="chatLog"></div>
+        <div class="chat-in">
+          <input class="input" id="chatInput" placeholder="예: RSI가 뭐야? / 지금 삼성전자 어때?" autocomplete="off">
+          <button class="btn" id="btnSend" style="padding:9px 12px">전송</button>
+        </div>
+        <div class="quick" id="helpQuick" style="margin-top:8px"></div>
+      </div>
+
+      <div class="sec-head">
+        <span class="sec-idx">FAQ</span><span class="sec-title">자주 묻는 질문</span>
+      </div>
+      <div class="panel" id="faqList"></div>
+
+      <div class="panel panel-pad" style="margin-top:10px">
+        <div class="row">
+          <div class="grow">
+            <div class="b sm">고객의 소리</div>
+            <div class="xs dim" style="margin-top:3px">불편한 점이나 원하는 기능을 캡틴에게 바로 보낼 수 있어요.</div>
+          </div>
+          <a class="btn ghost sm" href="prompt:돈줄스캐너 앱 의견을 보냅니다 — ">의견 보내기</a>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <b>돈줄 도우미</b>는 규칙 기반 지식과, 사용자가 직접 입력한 무료 Gemini·Groq 키로 동작합니다.
+        AI 키는 서버에 저장되지 않으며 이 기기에서만 쓰입니다. AI 답변 역시 참고용 정보이며 투자 권유가 아닙니다.
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <div class="foot-mark">돈줄스캐너 · DonjulScanner</div>
+    <div>© 2026 DonjulScanner Lab · 제작 김하늘</div>
+    <div>결제·구독·광고 없는 0원 앱 · 모든 기능 무료</div>
+    <div>시세 출처: 네이버 금융 공개 데이터, Nasdaq 공개 히스토리(Yahoo Finance 보조)</div>
+    <div class="foot-warn">본 앱의 분석·목표가 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.</div>
+  </footer>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab on" data-v="scan" role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 17l4.5-5 3.5 3 4-6L21 15"/><path d="M3 21h18"/><path d="M3 3v18"/>
+      </svg><span>스캔</span>
+    </button>
+    <button class="tab" data-v="news" role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 9h4v8a2 2 0 0 1-2 2h-2"/><path d="M6.5 9h7M6.5 12.5h7M6.5 16h4"/>
+      </svg><span>이슈</span>
+    </button>
+    <button class="tab" data-v="chart" role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <path d="M7 4v3M7 15v5M17 4v6M17 18v2"/><rect x="5" y="7" width="4" height="8" rx="1"/><rect x="15" y="10" width="4" height="8" rx="1"/>
+      </svg><span>분석</span>
+    </button>
+    <button class="tab" data-v="strategy" role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+      </svg><span>전략</span>
+    </button>
+    <button class="tab" data-v="help" role="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a8 8 0 1 1-3.1-6.3"/><path d="M8.5 9.5a3.5 3.5 0 1 1 5 3.2c-.9.5-1.5 1.2-1.5 2.3"/><circle cx="12" cy="18" r=".8" fill="currentColor" stroke="none"/>
+      </svg><span>도우미</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- AI key sheet -->
+<div class="modal" id="keyModal" hidden>
+  <div class="sheet">
+    <div class="sheet-h">
+      <span class="sheet-t">AI 키 설정</span>
+      <button class="sheet-x" id="keyClose" aria-label="닫기">×</button>
+    </div>
+    <p class="xs muted" style="margin:6px 0 12px;line-height:1.6">
+      무료 키를 넣으면 현재 지표·수급·이슈를 바탕으로 <b>시나리오별 대응 전략</b>을 생성합니다.
+      키가 없어도 규칙 기반 진단은 그대로 동작합니다. 키는 서버에 저장되지 않고 이 기기 브라우저에만 보관됩니다.
+    </p>
+    <label class="xs dim">제공자</label>
+    <div class="row" style="gap:6px;margin:6px 0 12px">
+      <button class="chip chip-btn on" data-prov="gemini">Google Gemini (무료)</button>
+      <button class="chip chip-btn" data-prov="groq">Groq (무료)</button>
+    </div>
+    <label class="xs dim" for="keyInput">API 키</label>
+    <input class="input" id="keyInput" type="password" placeholder="AIza… 또는 gsk_…" autocomplete="off" spellcheck="false" style="margin:6px 0 10px">
+    <label class="row xs muted" style="gap:7px;margin-bottom:12px">
+      <input type="checkbox" id="keyRemember" style="accent-color:#f7b32b">
+      이 브라우저에 기억하기 (같은 기기에서만)
+    </label>
+    <div class="row" style="gap:8px">
+      <button class="btn grow" id="keySave">저장</button>
+      <button class="btn ghost" id="keyClear">삭제</button>
+    </div>
+    <div class="xs dim" style="margin-top:10px;line-height:1.7">
+      발급: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a> ·
+      <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<!-- ═══ 관리자 원격 잠금 (Kill Switch) ═══ -->
+<div class="lockscreen" id="lockScreen" hidden>
+  <div class="lk-in">
+    <div class="lk-badge"><i class="lk-dot"></i>ADMIN LOCK</div>
+    <div class="lk-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="10" width="16" height="11" rx="2.6"/><path d="M7.8 10V7.2a4.2 4.2 0 0 1 8.4 0V10"/>
+        <circle cx="12" cy="15.2" r="1.3"/><path d="M12 16.5v1.7"/>
+      </svg>
+    </div>
+    <h1 class="lk-title">서비스 일시 중지</h1>
+    <p class="lk-msg" id="lockMsg">현재 서비스 점검 및 비공개 전환 중입니다.</p>
+    <p class="lk-sub">관리자 비공개 잠금 상태입니다.<br>시세·차트·뉴스·분석 데이터 제공이 모두 중단되었습니다.</p>
+    <button class="lk-unlock" id="lockAdminBtn">관리자 잠금 해제</button>
+  </div>
+  <div class="lk-foot"><span>돈줄스캐너</span> · DONJULSCANNER</div>
+</div>
+
+<!-- ═══ 선착순 100명 무료 베타 마감 ═══ -->
+<div class="lockscreen quota-screen" id="quotaScreen" hidden>
+  <div class="lk-in">
+    <div class="lk-badge"><i class="lk-dot"></i>BETA · 100 SEATS</div>
+    <div class="lk-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 8.4V5.6A1.6 1.6 0 0 1 4.6 4h2.8M16.6 4h2.8A1.6 1.6 0 0 1 21 5.6v2.8M21 15.6v2.8a1.6 1.6 0 0 1-1.6 1.6h-2.8M7.4 20H4.6A1.6 1.6 0 0 1 3 18.4v-2.8"/>
+        <path d="M6.6 15.5l3.6-4.2 2.7 2.3 5-5.9"/><path d="M13.4 6.9h3.6v3.6"/>
+      </svg>
+    </div>
+    <h1 class="lk-title" id="quotaTitle">선착순 100명<br>무료 베타가 마감됐어요</h1>
+    <p class="lk-msg" id="quotaMsg">선착순 100명 무료 베타 체험이 마감되었습니다.</p>
+    <div class="qs-gauge">
+      <div class="qs-bar"><div class="qs-fill" id="quotaFill" style="width:100%"></div></div>
+      <div class="qs-num"><b id="quotaCount">100</b><span id="quotaMax">/ 100명 참여</span></div>
+    </div>
+    <p class="lk-sub">정식 오픈과 추가 자리 소식은 가장 먼저 알려드립니다.<br>초대 코드를 받으셨다면 운영자에게 문의해 주세요.</p>
+    <button class="lk-unlock" id="quotaAdminBtn">관리자 확인</button>
+  </div>
+  <div class="lk-foot"><span>돈줄스캐너</span> · DONJULSCANNER</div>
+</div>
+
+<div class="modal" id="unlockModal" hidden>
+  <div class="sheet">
+    <div class="sheet-h">
+      <span class="sheet-t">관리자 잠금 해제</span>
+      <button class="sheet-x" id="unlockClose" aria-label="닫기">×</button>
+    </div>
+    <p class="xs muted" style="margin:6px 0 12px;line-height:1.6">
+      관리자 PIN(4~6자리)을 입력하면 이 기기에서 즉시 잠금이 풀리고 모든 기능이 정상으로 돌아옵니다.
+    </p>
+    <label class="xs dim" for="unlockPin">관리자 PIN</label>
+    <input class="input pin-input" id="unlockPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" spellcheck="false" placeholder="••••••" style="margin:6px 0 10px">
+    <div class="form-note bad" id="unlockErr" hidden></div>
+    <button class="btn grow" id="unlockGo" style="width:100%;margin-top:4px">잠금 해제</button>
+  </div>
+</div>
+
+<div class="modal" id="adminModal" hidden>
+  <div class="sheet">
+    <div class="sheet-h">
+      <span class="sheet-t">관리자 설정</span>
+      <span class="chip on-state" id="adminState">상태 확인 중</span>
+      <button class="sheet-x" id="adminClose" aria-label="닫기">×</button>
+    </div>
+    <p class="xs muted" style="margin:6px 0 12px;line-height:1.6">
+      관리자만 쓰는 화면입니다. PIN을 입력하고 <b>앱 전체 잠그기</b>를 누르면 이 앱은 곧바로 잠겨
+      시세·차트·뉴스·AI 응답이 아무에게도 나가지 않습니다.
+    </p>
+    <label class="xs dim" for="adminPin">관리자 PIN</label>
+    <input class="input pin-input" id="adminPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" spellcheck="false" placeholder="••••••" style="margin:6px 0 12px">
+
+    <label class="xs dim" for="adminMsg">잠금 화면 안내 문구</label>
+    <textarea class="input" id="adminMsg" rows="2" maxlength="200" style="margin:6px 0 10px;font-family:var(--f-d);resize:vertical">현재 서비스 점검 및 비공개 전환 중입니다.</textarea>
+
+    <div class="row" style="gap:8px">
+      <button class="btn grow" id="adminLock">앱 전체 잠그기</button>
+      <button class="btn ghost" id="adminSaveMsg">문구 저장</button>
+    </div>
+
+    <div class="admin-sep"><span>선착순 무료 베타</span></div>
+    <div class="spread" style="gap:8px;margin-bottom:8px">
+      <div class="grow">
+        <div class="xs dim">현재 데모 참여 인원</div>
+        <div class="b mono" id="demoCount" style="font-size:16px;margin-top:2px">– / 100명</div>
+      </div>
+      <span class="chip on-state" id="demoState">확인 중</span>
+    </div>
+    <div class="row" style="gap:8px">
+      <button class="btn ghost grow" id="demoToggle">100명 제한 끄기</button>
+      <button class="btn ghost grow" id="demoReset">참여 목록 초기화</button>
+    </div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <input class="input" id="demoMax" type="number" inputmode="numeric" min="1" max="2000" placeholder="인원 상한 (예: 100)">
+      <button class="btn ghost" id="demoMaxSave">상한 저장</button>
+    </div>
+    <div class="form-note" id="demoOut" hidden></div>
+
+    <div class="admin-sep"><span>PIN 변경</span></div>
+    <div class="row" style="gap:8px">
+      <input class="input pin-input" id="adminNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" spellcheck="false" placeholder="새 PIN 4~6자리">
+      <input class="input pin-input" id="adminNewPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" spellcheck="false" placeholder="한 번 더">
+    </div>
+    <button class="btn ghost" id="adminChangePin" style="width:100%;margin-top:8px">PIN 변경</button>
+
+    <div class="form-note" id="adminOut" hidden></div>
+    <div class="xs dim" style="margin-top:10px;line-height:1.7">
+      잠그면 이 화면을 포함한 앱 전체가 잠금 화면으로 바뀝니다. 해제는 잠금 화면의 <b>관리자 잠금 해제</b>에서 PIN으로 할 수 있습니다.
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="bridge.js"></script>
+<script src="app.js"></script>
+<script src="pwa-install.js" defer></script>
+</body>
+</html>

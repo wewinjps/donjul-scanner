@@ -1,0 +1,43 @@
+{
+  "name": "돈줄스캐너 — 돈줄을 먼저 읽는 주식분석기",
+  "short_name": "돈줄스캐너",
+  "description": "실시간 시세·수급·기술적 지표를 한 화면에. 상승 모멘텀과 과열 위험을 자동 구분하는 주식분석기.",
+  "id": "./",
+  "start_url": "./?src=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "theme_color": "#05070a",
+  "background_color": "#05070a",
+  "lang": "ko",
+  "dir": "ltr",
+  "categories": [
+    "finance",
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
