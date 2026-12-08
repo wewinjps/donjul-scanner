@@ -1,7 +1,7 @@
 /* 돈줄스캐너 — 서비스워커 (앱 셸 캐시 · 오프라인에서도 화면이 열린다)
    화면 우선(network-first): 인터넷이 되면 항상 새 파일을 받고, 끊겼을 때만 캐시를 쓴다.
    그래서 배포 후 첫 방문에 곧바로 새 화면이 뜬다(예전 캐시가 화면을 붙잡지 않는다). */
-var CACHE = 'donjul-scanner-v1.1.1';
+var CACHE = 'donjul-scanner-v1.1.2';
 var SHELL = [
   './',
   './index.html',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', function (e) {
   if (/\/api\//.test(url.pathname)) return;              // API 는 캐시하지 않는다(브리지가 처리)
 
   e.respondWith(
-    fetch(req).then(function (res) {
+    fetch(new Request(req, { cache: 'no-store' })).then(function (res) {
       if (res && res.status === 200 && res.type === 'basic') {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(req, copy); });
