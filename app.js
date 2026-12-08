@@ -47,6 +47,7 @@
     news: null,
     newsFilter: 'all',
     mktFilter: localStorage.getItem('cs.mkt') || 'all',
+    mktAuto: localStorage.getItem('cs.mktAuto') !== '0',
     range: Number(localStorage.getItem('cs.range')) || 66,
     showBB: localStorage.getItem('cs.showBB') === '1',
     showMA: localStorage.getItem('cs.showMA') !== '0',
@@ -65,6 +66,43 @@
     });
   }
   function dirCls(v) { return v == null ? 'flat' : (v > 0 ? 'up' : (v < 0 ? 'down' : 'flat')); }
+  /* ── 한국/미국 장 시간 자동 전환 (KST 기준) ────────────── */
+  function kstNow() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Seoul', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(new Date());
+      var o = {};
+      parts.forEach(function (p) { o[p.type] = p.value; });
+      var h = Number(o.hour) % 24, m = Number(o.minute);
+      var wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      return { h: h, m: m, wd: wdMap[o.weekday], min: h * 60 + m };
+    } catch (e) {
+      var d = new Date();
+      return { h: d.getHours(), m: d.getMinutes(), wd: d.getDay(), min: d.getHours() * 60 + d.getMinutes() };
+    }
+  }
+  function krSession() {
+    var n = kstNow();
+    if (n.wd < 1 || n.wd > 5) return '장 마감';
+    if (n.min >= 480 && n.min < 530) return '프리마켓';       // 08:00~08:50
+    if (n.min >= 540 && n.min < 930) return '정규장';         // 09:00~15:30
+    if (n.min >= 930 && n.min < 1200) return '애프터장';      // 15:30~20:00 (NXT 대체거래소 포함)
+    return '장 마감';
+  }
+  /* KST 기준 미국 시장 (서머타임은 1시간 앞당겨짐 — 대략값) */
+  function usSession() {
+    var n = kstNow();
+    if (n.wd === 6) return '장 마감';
+    if (n.wd === 0) return n.min < 420 ? '장 마감' : '장 마감';
+    if (n.min >= 1350 || n.min < 300) return '정규장';        // 22:30~05:00
+    if (n.min >= 1020 && n.min < 1350) return '프리장';        // 17:00~22:30
+    if (n.min >= 300 && n.min < 420) return '애프터';          // 05:00~07:00
+    return '장 마감';
+  }
+  function autoMarket() { return krSession() !== '장 마감' ? 'KR' : 'US'; }
+  function marketLabel(m) { return m === 'KR' ? '🇰🇷 한국장' : '🇺🇸 미국장'; }
+
   function mktOk(m) { return S.mktFilter === 'all' || !m || m === S.mktFilter; }
   function surgeBadge(it) {
     if (it == null) return '';
@@ -77,13 +115,51 @@
       $$('button', seg).forEach(function (b) { b.classList.toggle('on', b.dataset.mkt === S.mktFilter); });
     });
   }
+  function syncAutoBtn() {
+    var b = $('#msAuto');
+    if (!b) return;
+    b.textContent = S.mktAuto ? '🕒 자동 전환 켜짐' : '🕒 자동 전환 꺼짐';
+    b.classList.toggle('on', !!S.mktAuto);
+    var note = $('#msNote');
+    if (note) note.dataset.auto = S.mktAuto ? '1' : '0';
+  }
+  function applyAutoMarket(force) {
+    if (!S.mktAuto) return false;
+    var want = autoMarket();
+    S.mktFilter = want;
+    localStorage.setItem('cs.mkt', want);
+    syncSegs();
+    syncAutoBtn();
+    return true;
+  }
+  function startMarketClock() {
+    if (S.mktAuto) applyAutoMarket(true);
+    setInterval(function () {
+      if (!S.mktAuto) return;
+      if (autoMarket() !== S.mktFilter) {
+        applyAutoMarket(true);
+        if (S.scan) renderScan(S.scan);
+        if (S.news && S.view === 'news') renderNews();
+        buildQuick();
+        toast(marketLabel(S.mktFilter) + ' 시간으로 자동 전환했습니다.');
+      }
+      renderTickers(S.market);
+    }, 60000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && S.mktAuto) applyAutoMarket(true);
+    });
+  }
+
   function bindSegs() {
     $$('.mkt-seg').forEach(function (seg) {
       seg.addEventListener('click', function (e) {
         var b = e.target.closest('[data-mkt]');
         if (!b) return;
         S.mktFilter = b.dataset.mkt;
+        S.mktAuto = false;
+        localStorage.setItem('cs.mktAuto', '0');
         localStorage.setItem('cs.mkt', S.mktFilter);
+        syncAutoBtn();
         syncSegs();
         if (S.scan) renderScan(S.scan);
         if (S.news) renderNews();
@@ -616,14 +692,24 @@
       el.innerHTML = '<div class="tk"><span class="tk-name">시세 지연</span><span class="tk-val flat">잠시 후 재시도</span></div>';
       return;
     }
-    el.innerHTML = m.indices.map(function (ix) {
+    var prefer = S.mktFilter === 'US' ? 'US' : 'KR';
+    var idx = m.indices.slice().sort(function (a, b) {
+      var am = a.market === prefer ? 0 : 1, bm = b.market === prefer ? 0 : 1;
+      return am - bm;
+    });
+    el.innerHTML = idx.map(function (ix) {
       var live = (ix.status || '').toUpperCase().indexOf('OPEN') >= 0 || ix.status === '장중';
+      var sess = ix.market === 'KR' ? krSession() : usSession();
+      if (live && sess === '장 마감') sess = '정규장';
       return '<div class="tk">' +
-        '<span class="tk-name">' + (live ? '<i class="dot live"></i>' : '<i class="dot"></i>') + esc(ix.label) + '</span>' +
+        '<span class="tk-name">' + (live ? '<i class="dot live"></i>' : '<i class="dot"></i>') + esc(ix.label) +
+          '<em class="tk-sess ' + (sess === '정규장' ? 'open' : '') + '">' + esc(sess) + '</em></span>' +
         '<span class="tk-val ' + dirCls(ix.changePct) + '">' + (ix.value == null ? '–' : Number(ix.value).toLocaleString('ko-KR', { maximumFractionDigits: 2 })) + '</span>' +
         '<span class="tk-chg ' + dirCls(ix.changePct) + '">' + pctTx(ix.changePct) + '</span>' +
         '</div>';
     }).join('');
+    var nm = $('#msNote');
+    if (nm) nm.textContent = (S.mktAuto ? '자동 · ' : '') + marketLabel(S.mktFilter) + ' 우선';
   }
 
   /* ───────────── scan ───────────── */
@@ -2596,8 +2682,25 @@
     if (LockUI.isLocked()) return;
     $('#chatLog') && renderChat();
     if (BOOT.app && BOOT.app.name) document.title = BOOT.app.name;
+    applyAutoMarket(true);
     buildQuick();
     bindSegs();
+    syncAutoBtn();
+    startMarketClock();
+    var ab = $('#msAuto');
+    if (ab) ab.addEventListener('click', function () {
+      S.mktAuto = !S.mktAuto;
+      localStorage.setItem('cs.mktAuto', S.mktAuto ? '1' : '0');
+      if (S.mktAuto) {
+        applyAutoMarket(true);
+        toast(marketLabel(S.mktFilter) + ' 시간으로 자동 전환을 켰습니다.');
+      } else {
+        toast('자동 전환을 껐습니다. 위 버튼으로 직접 고르세요.');
+      }
+      syncAutoBtn();
+      if (S.scan) renderScan(S.scan);
+      buildQuick();
+    });
     if (S.universe.length) { renderSuggest(''); $('#suggest').hidden = true; }
     busy(true);
     Promise.all([loadMarket(), loadScan(), loadNews()]).then(function () {
