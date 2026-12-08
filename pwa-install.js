@@ -79,7 +79,9 @@
   /* 서비스워커 */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        if (reg && reg.update) reg.update().catch(function () {});   // 배포 직후 새 파일 확인
+      }).catch(function () {});
     });
   }
 

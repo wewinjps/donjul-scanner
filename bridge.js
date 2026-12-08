@@ -386,8 +386,10 @@
   }
   function quotaState() {
     var q = st('quota', null);
-    if (!q) {
-      q = { enabled: true, max: 330, count: 198, message: '선착순 330명 무료 베타 체험이 마감되었습니다.' };
+    if (!q || q.v !== 2) {
+      // v2 = 330명 기준. 예전(100명)에 저장된 값은 한 번 새로 맞춘다.
+      q = { v: 2, enabled: true, max: 330, count: 198,
+            message: '선착순 330명 무료 베타 체험이 마감되었습니다.' };
       setSt('quota', q);
     }
     return q;
