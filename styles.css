@@ -1311,3 +1311,113 @@ body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
   border-color: color-mix(in srgb, var(--surge) 48%, transparent);
 }
 @media (max-width: 430px) { .rk-score { font-size: 10px; padding: 1px 5px; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   ⭐ 내 관심종목 · 최근 본 종목 — 접속자 브라우저별 저장
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ☆/★ 토글 — 종목 분석 상단(종목명 옆) */
+.star-btn {
+  flex: none;
+  width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px; line-height: 1; padding: 0;
+  border-radius: 8px; border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  color: var(--tx-3);
+  transition: color .12s, border-color .12s, background .12s, transform .12s;
+}
+.star-btn:hover { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.star-btn:active { transform: scale(.94); }
+.star-btn.on {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 52%, transparent);
+  background: var(--amber-dim);
+}
+
+/* ☆/★ 토글 — 실시간 순위 각 행 (행 클릭과 분리) */
+.rk { cursor: pointer; -webkit-user-select: none; user-select: none; }
+.rk:focus-visible { outline: 2px solid color-mix(in srgb, var(--amber) 60%, transparent); outline-offset: -2px; }
+.rk-star {
+  flex: none;
+  width: 26px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; line-height: 1; padding: 0;
+  border-radius: 7px; border: 1px solid transparent;
+  background: transparent; color: var(--tx-3);
+  transition: color .12s, border-color .12s, background .12s, transform .12s;
+}
+.rk-star:hover { color: var(--amber); background: var(--panel-3); }
+.rk-star:active { transform: scale(.92); }
+.rk-star.on {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+  background: var(--amber-dim);
+}
+.rk-stale {
+  font-family: var(--f-n); font-size: 9px; padding: 1px 5px; border-radius: 4px;
+  border: 1px dashed var(--line-2); color: var(--tx-3); white-space: nowrap;
+}
+@media (max-width: 430px) {
+  .rk-star { width: 24px; height: 24px; font-size: 13px; }
+  .rk-stale { display: none; }
+}
+
+/* ⭐ 내 관심 필터 칩 */
+#watchOnly { flex: none; }
+#watchOnly.on {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: var(--amber-dim);
+}
+
+/* 전역 검색창 아래 — 최근 본 종목 */
+.recent-row {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 0 2px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.recent-row[hidden] { display: none; }
+.recent-row::-webkit-scrollbar { display: none; }
+.recent-lbl {
+  flex: none;
+  font-size: 10px; font-family: var(--f-n); color: var(--tx-3);
+  letter-spacing: .01em;
+}
+.recent-chips { display: flex; gap: 5px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.recent-chips::-webkit-scrollbar { display: none; }
+.recent-chip { flex: none; font-size: 11px; padding: 4px 8px; border-radius: 999px; }
+.recent-clear {
+  flex: none;
+  font-size: 10px; color: var(--tx-3); font-family: var(--f-n);
+  padding: 3px 6px; border-radius: 6px;
+}
+.recent-clear:hover { color: var(--bad); }
+
+/* ⭐ 내 관심 필터 — 순위 상단 독립 줄 (정렬 칩과 섞이지 않게) */
+.watch-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; }
+.watch-chip {
+  flex: none;
+  font-size: 12px !important;
+  padding: 6px 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  color: var(--tx-2);
+  font-family: var(--f-d);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.watch-chip:hover { border-color: var(--amber); color: var(--amber); }
+.watch-chip.on {
+  border-color: color-mix(in srgb, var(--amber) 58%, transparent);
+  color: var(--amber);
+  background: var(--amber-dim);
+}
+.watch-hint {
+  flex: 1; min-width: 0;
+  font-size: 10.5px; color: var(--tx-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.watch-hint b { color: var(--amber); font-weight: 700; }
+.watch-hint[hidden] { display: none; }

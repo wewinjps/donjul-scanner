@@ -56,6 +56,11 @@
     showBB: localStorage.getItem('cs.showBB') === '1',
     showMA: localStorage.getItem('cs.showMA') !== '0',
     provider: localStorage.getItem('cs.provider') || 'gemini',
+    watch: [],          // ⭐ 내 관심종목 — 이 브라우저에만 저장 (donjul.watchlist)
+    recent: [],         // 최근 본·검색 종목 — 이 브라우저에만 저장 (donjul.recent)
+    watchLive: {},      // 관심종목의 직전 순위 자료(가격·점수·신호)
+    watchAt: 0,
+    watchOnly: false,   // ⭐ 내 관심 필터 켜짐
     loading: 0,
     chat: [],
     aiText: '',
@@ -70,6 +75,206 @@
     });
   }
   function dirCls(v) { return v == null ? 'flat' : (v > 0 ? 'up' : (v < 0 ? 'down' : 'flat')); }
+
+  /* ───────────── ⭐ 내 관심종목 · 최근 본 종목 (접속자 브라우저별 저장) ─────────────
+     계정·서버 없이 localStorage 에만 저장한다. 그래서 로그인하지 않아도 접속자마다
+     자기 관심종목과 최근 본 종목이 따로 유지되고, 서로 섞이지 않는다.
+       donjul.watchlist : [{symbol, market(KR|US), name, price, changePct, score, signal, surgeOn, at}]
+       donjul.recent    : 최근 본·검색한 종목 최대 10개 (같은 형식) */
+  var WK_KEY = 'donjul.watchlist';
+  var RC_KEY = 'donjul.recent';
+  var WATCH_MAX = 100;
+  var RECENT_MAX = 10;
+
+  function lsList(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function lsSave(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
+  }
+  function stockEntry(x) {
+    if (!x || !x.symbol) return null;
+    function num(v) { return (v == null || v === '' || isNaN(v)) ? null : Number(v); }
+    return {
+      symbol: String(x.symbol),
+      market: x.market === 'US' ? 'US' : 'KR',
+      name: String(x.name || x.symbol),
+      price: num(x.price),
+      changePct: num(x.changePct),
+      score: num(x.score),
+      signal: x.signal ? String(x.signal) : '',
+      surgeOn: !!x.surgeOn,
+      at: Number(x.at) || 0
+    };
+  }
+  function watchIndex(sym) {
+    for (var i = 0; i < S.watch.length; i++) { if (S.watch[i].symbol === sym) return i; }
+    return -1;
+  }
+  function isWatched(sym) { return watchIndex(sym) >= 0; }
+  function loadWatch() { S.watch = lsList(WK_KEY).map(stockEntry).filter(Boolean).slice(0, WATCH_MAX); }
+  function loadRecent() { S.recent = lsList(RC_KEY).map(stockEntry).filter(Boolean).slice(0, RECENT_MAX); }
+  function saveWatch() { lsSave(WK_KEY, S.watch); renderWatchChip(); }
+  function saveRecent() { lsSave(RC_KEY, S.recent); renderRecentChips(); }
+
+  function starGlyph(on) { return on ? '★' : '☆'; }
+  function starBtnHTML(sym, cls) {
+    var on = isWatched(sym);
+    var lab = '내 관심종목 ' + (on ? '빼기' : '담기');
+    return '<button type="button" class="' + (cls || 'star-btn') + (on ? ' on' : '') + '" data-star="' + esc(sym) + '"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + lab + '" title="' + lab + '">' + starGlyph(on) + '</button>';
+  }
+  /* 화면에 그려진 ☆/★ 를 다시 그리지 않고 상태만 맞춘다 */
+  function syncStars() {
+    $$('[data-star]').forEach(function (b) {
+      var on = isWatched(b.dataset.star);
+      b.textContent = starGlyph(on);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var lab = '내 관심종목 ' + (on ? '빼기' : '담기');
+      b.setAttribute('aria-label', lab);
+      b.setAttribute('title', lab);
+    });
+  }
+
+  function toggleWatch(item) {
+    var it = stockEntry(item);
+    if (!it) return false;
+    var i = watchIndex(it.symbol);
+    var on;
+    if (i >= 0) { S.watch.splice(i, 1); on = false; }
+    else {
+      if (S.watch.length >= WATCH_MAX) {
+        toast('관심종목은 최대 ' + WATCH_MAX + '개까지 담을 수 있습니다.');
+        return false;
+      }
+      it.at = Date.now();
+      S.watch.unshift(it);
+      on = true;
+    }
+    saveWatch();
+    syncStars();
+    if (S.watchOnly) renderRank();
+    toast(it.name + ' · ⭐ 내 관심에 ' + (on ? '담았습니다' : '서 뺐습니다'));
+    return on;
+  }
+
+  /* 관심종목의 마지막 확인 값(가격·점수·신호)을 조용히 갱신한다 */
+  function touchWatch(item) {
+    var i = watchIndex(item && item.symbol);
+    if (i < 0) return;
+    var w = S.watch[i], now = stockEntry(item), changed = false;
+    if (!now) return;
+    ['price', 'changePct', 'score', 'signal', 'surgeOn'].forEach(function (k) {
+      if (now[k] !== null && now[k] !== '' && now[k] !== w[k]) { w[k] = now[k]; changed = true; }
+    });
+    if (changed || !w.at) { w.at = Date.now(); lsSave(WK_KEY, S.watch); }
+  }
+
+  function pushRecent(item) {
+    var it = stockEntry(item);
+    if (!it) return;
+    it.at = Date.now();
+    S.recent = [it].concat(S.recent.filter(function (x) { return x.symbol !== it.symbol; })).slice(0, RECENT_MAX);
+    saveRecent();
+  }
+
+  function renderWatchChip() {
+    var b = $('#watchOnly');
+    if (!b) return;
+    b.textContent = '⭐ 내 관심 (' + S.watch.length + ')';
+    b.classList.toggle('on', !!S.watchOnly);
+    b.setAttribute('aria-pressed', S.watchOnly ? 'true' : 'false');
+    var h = $('#watchHint');
+    if (h) h.hidden = !!S.watchOnly;
+  }
+
+  function renderRecentChips() {
+    var row = $('#recentRow'), box = $('#recentChips');
+    if (!row || !box) return;
+    if (!S.recent.length) { row.hidden = true; box.innerHTML = ''; return; }
+    row.hidden = false;
+    box.innerHTML = S.recent.map(function (x) {
+      return '<button type="button" class="chip chip-btn recent-chip" data-rc="' + esc(x.symbol) + '" title="' + esc(x.name) + '">' +
+        (x.market === 'US' ? '🇺🇸 ' : '🇰🇷 ') + esc(x.name) + '</button>';
+    }).join('');
+    $$('[data-rc]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.symbol = b.dataset.rc;
+        $('#suggest').hidden = true;
+        if (S.view !== 'chart') showView('chart');
+        loadReport(S.symbol);
+      });
+    });
+  }
+
+  function bindWatchTools() {
+    var b = $('#watchOnly');
+    if (b) b.addEventListener('click', function () {
+      S.watchOnly = !S.watchOnly;
+      renderWatchChip();
+      S.rankPage = 0;
+      if (S.watchOnly) {
+        refreshWatchLive().then(function () { renderRank(); });
+        toast('⭐ 내 관심 ' + S.watch.length + '종목만 모아 봅니다' + (S.watch.length ? ' · 15초 자동 갱신' : ''));
+      }
+      renderRank();
+    });
+    var c = $('#recentClear');
+    if (c) c.addEventListener('click', function () {
+      S.recent = [];
+      saveRecent();
+      toast('최근 본 종목을 지웠습니다.');
+    });
+  }
+
+  /* 관심종목의 실시간 값 — 관심종목이 속한 시장의 순위를 받아 채운다 */
+  function refreshWatchLive() {
+    if (!S.watch.length) { S.watchLive = {}; S.watchAt = Date.now(); return Promise.resolve(0); }
+    var byMarket = {};
+    S.watch.forEach(function (w) { byMarket[w.market] = 1; });
+    var jobs = Object.keys(byMarket).map(function (m) {
+      return getJSON('api/rank?market=' + encodeURIComponent(m) + '&sort=score')
+        .then(function (d) { return (d && d.items) || []; })
+        .catch(function () { return []; });
+    });
+    return Promise.all(jobs).then(function (groups) {
+      var live = {}, got = 0;
+      groups.forEach(function (items) {
+        items.forEach(function (it) { if (it && it.symbol) { live[it.symbol] = it; got++; } });
+      });
+      S.watchLive = live;
+      S.watchAt = Date.now();
+      S.watch.forEach(function (w) { if (live[w.symbol]) touchWatch(live[w.symbol]); });
+      return got;
+    });
+  }
+
+  /* 관심종목 행 — 실시간 순위값이 있으면 그것을, 없으면 마지막 확인 값을 쓴다 */
+  function watchRowData() {
+    var rows = S.watch.map(function (w) {
+      var lv = S.watchLive[w.symbol] || null;
+      function pick(k) { return (lv && lv[k] != null) ? lv[k] : w[k]; }
+      return {
+        symbol: w.symbol, market: w.market,
+        name: (lv && lv.name) || w.name,
+        price: pick('price'), changePct: pick('changePct'), score: pick('score'),
+        signal: (lv && lv.signal) || w.signal,
+        surgeOn: lv ? !!lv.surgeOn : !!w.surgeOn,
+        live: !!lv, at: w.at
+      };
+    });
+    var key = S.rankSort;
+    rows.sort(function (a, b) {
+      if (key === 'change') return (b.changePct || 0) - (a.changePct || 0);
+      if (key === 'surge') return (b.surgeOn ? 1 : 0) - (a.surgeOn ? 1 : 0) || ((b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score));
+      return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score);
+    });
+    return rows;
+  }
   /* ── 한국/미국 장 시간 자동 전환 (KST 기준) ────────────── */
   function kstNow() {
     try {
@@ -647,7 +852,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (typeof Drawer !== 'undefined' && Drawer) Drawer.close();
     if (name === 'chart') {
-      if (!S.report) loadReport(S.symbol);
+      if (!S.report) loadReport(S.symbol, false);
       else requestAnimationFrame(function () { Chart.draw(); });
     }
     if (name === 'strategy' && S.report) renderStrategy();
@@ -855,10 +1060,71 @@
       });
   }
 
+  function rankSignal(it) {
+    if (it.surgeOn) return '🟣';
+    if (it.signal === 'up') return '🔴';
+    if (it.signal) return '🔵';
+    return '–';
+  }
+
+  function rankRowHTML(it, no, watchMode) {
+    var c = dirCls(it.changePct);
+    var badges = (it.badges || []).map(function (b) {
+      var cls = /유입/.test(b) ? 'up' : (/급증|상위/.test(b) ? 'surge' : '');
+      return '<span class="' + cls + '">' + esc(b) + '</span>';
+    }).join('');
+    var sub = badges || '<span>⚡ AI 점수 ' + (it.score == null ? '–' : numTx(it.score, 0)) + '</span>';
+    if (watchMode && !it.live) {
+      sub += '<span class="rk-stale">' + (it.at ? '마지막 확인 값' : '순위 외 종목') + '</span>';
+    }
+    return '<div class="rk ' + (it.surgeOn ? 'surge ' : '') + (no <= 3 ? 'top3' : '') +
+      '" role="button" tabindex="0" data-sym="' + esc(it.symbol) + '">' +
+      '<span class="rk-no">' + no + '</span>' +
+      '<span class="rk-main"><span class="rk-name">' + esc(it.name) + '<em>' + esc(it.code || '') + '</em></span>' +
+        '<span class="rk-badges">' + sub + '</span></span>' +
+      '<span class="rk-right"><span class="rk-px">' + priceTx(it.price, it.market) + '</span>' +
+        '<span class="rk-chg ' + c + '">' + pctTx(it.changePct) + '</span></span>' +
+      '<span class="rk-score ' + (it.surgeOn ? 'surge' : '') + '">' + (it.score == null ? '–' : numTx(it.score, 0) + '점') + '</span>' +
+      '<span class="rk-sig">' + rankSignal(it) + '</span>' +
+      starBtnHTML(it.symbol, 'rk-star') +
+    '</div>';
+  }
+
+  function bindRankRows() {
+    $$('#rankList .rk').forEach(function (b) {
+      function go() {
+        S.symbol = b.dataset.sym;
+        showView('chart');
+        loadReport(S.symbol);
+      }
+      b.addEventListener('click', go);
+      b.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+      });
+    });
+    /* ☆/★ — 행 클릭(분석 이동)과 겹치지 않게 막는다 */
+    $$('#rankList [data-star]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var sym = b.dataset.star;
+        var i = watchIndex(sym);
+        var src = (i >= 0) ? S.watch[i]
+          : (S.watchLive && S.watchLive[sym])
+          || ((S.rank && S.rank.items || []).filter(function (x) { return x.symbol === sym; })[0]);
+        toggleWatch(src || { symbol: sym });
+      });
+    });
+  }
+
   function renderRank() {
     var el = $('#rankList');
+    if (!el) return;
+    var seg = $('#rankPage');
+    if (seg) seg.style.display = S.watchOnly ? 'none' : '';
+    if (S.watchOnly) { renderWatchRank(); return; }
     var d = S.rank;
-    if (!el || !d) return;
+    if (!d) return;
     var items = d.items || [];
     var per = 30;
     var start = S.rankPage * per;
@@ -870,31 +1136,27 @@
       el.innerHTML = '<div class="panel-pad muted sm">해당 구간에 종목이 없습니다. 다른 구간을 눌러 보세요.</div>';
       return;
     }
-    el.innerHTML = rows.map(function (it) {
-      var c = dirCls(it.changePct);
-      var sig = it.surgeOn ? '🟣' : (it.signal === 'up' ? '🔴' : '🔵');
-      var badges = (it.badges || []).map(function (b) {
-        var cls = /유입/.test(b) ? 'up' : (/급증|상위/.test(b) ? 'surge' : '');
-        return '<span class="' + cls + '">' + esc(b) + '</span>';
-      }).join('');
-      return '<button class="rk ' + (it.surgeOn ? 'surge ' : '') + (it.rank <= 3 ? 'top3' : '') +
-        '" data-sym="' + esc(it.symbol) + '">' +
-        '<span class="rk-no">' + it.rank + '</span>' +
-        '<span class="rk-main"><span class="rk-name">' + esc(it.name) + '<em>' + esc(it.code || '') + '</em></span>' +
-          '<span class="rk-badges">' + (badges || '<span>⚡ AI 점수 ' + numTx(it.score, 0) + '</span>') + '</span></span>' +
-        '<span class="rk-right"><span class="rk-px">' + priceTx(it.price, it.market) + '</span>' +
-          '<span class="rk-chg ' + c + '">' + pctTx(it.changePct) + '</span></span>' +
-        '<span class="rk-score ' + (it.surgeOn ? 'surge' : '') + '">' + numTx(it.score, 0) + '점</span>' +
-        '<span class="rk-sig">' + sig + '</span>' +
-      '</button>';
-    }).join('');
-    $$('#rankList .rk').forEach(function (b) {
-      b.addEventListener('click', function () {
-        S.symbol = b.dataset.sym;
-        showView('chart');
-        loadReport(S.symbol);
-      });
-    });
+    el.innerHTML = rows.map(function (it) { return rankRowHTML(it, it.rank, false); }).join('');
+    bindRankRows();
+  }
+
+  /* ⭐ 내 관심 필터 — 내가 담은 종목만 모아 실시간 점수·신호·등락률을 보여 준다 */
+  function renderWatchRank() {
+    var el = $('#rankList');
+    if (!el) return;
+    var rows = watchRowData();
+    var tm = S.watchAt ? new Date(S.watchAt) : null;
+    var tmTx = tm ? ('0' + tm.getHours()).slice(-2) + ':' + ('0' + tm.getMinutes()).slice(-2) : '';
+    $('#rankNote').textContent = '⭐ 내 관심 ' + rows.length + '종목' +
+      (tmTx ? ' · ' + tmTx + ' 갱신' : '') + (S.autoRefresh ? ' · 15초 자동' : ' · 자동갱신 꺼짐');
+    if (!rows.length) {
+      el.innerHTML = '<div class="panel-pad"><div class="sm b">아직 담은 관심종목이 없습니다</div>' +
+        '<div class="xs dim" style="margin-top:5px;line-height:1.7">실시간 순위의 각 행이나 종목 분석 화면의 종목명 옆 <b>☆</b>를 누르면 여기에 모입니다. ' +
+        '관심종목은 로그인 없이 <b>이 브라우저에만</b> 저장되어, 다른 사람의 목록과 섞이지 않습니다.</div></div>';
+      return;
+    }
+    el.innerHTML = rows.map(function (it, i) { return rankRowHTML(it, i + 1, true); }).join('');
+    bindRankRows();
   }
 
   function syncAutoRefresh() {
@@ -923,6 +1185,7 @@
           getJSON('api/scan').then(function (d) { if (d && d.items) renderScan(d); else ok = false; })
         ]).then(function () {
           S.refreshMs = ok ? BASE : SLOW;
+          if (S.watchOnly && S.watch.length) refreshWatchLive().then(function () { renderRank(); });
           if (Date.now() - (S.market && S.market._t || 0) > 60000) {
             if (!S.market) S.market = {};
             S.market._t = Date.now();
@@ -949,6 +1212,7 @@
       if (!b) return;
       S.rankSort = b.dataset.sort;
       $$('#rankSort [data-sort]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      if (S.watchOnly) { refreshWatchLive().then(function () { renderRank(); }); renderRank(); return; }
       loadRank();
     });
     var pg = $('#rankPage');
@@ -1090,7 +1354,7 @@
   }
 
   /* ───────────── report ───────────── */
-  function loadReport(sym) {
+  function loadReport(sym, record) {
     if (!sym) return;
     if (LockUI.isLocked()) return;
     if (S._inflight === sym) return;
@@ -1122,6 +1386,17 @@
       S.report = r;
       S.symbol = r.symbol;
       localStorage.setItem('cs.symbol', r.symbol);
+      /* 최근 본 종목 + 관심종목의 마지막 확인 값 갱신 (이 브라우저에만 저장) */
+      var seen = {
+        symbol: r.symbol, market: r.market, name: r.name,
+        price: r.price, changePct: r.changePct,
+        score: (r.diag || {}).score, signal: (r.diag || {}).signal,
+        surgeOn: !!(r.surge && r.surge.on)
+      };
+      /* 자동으로 열린 기본 종목(첫 화면·새로고침)은 '최근 본 종목'에 넣지 않는다.
+         이용자가 검색·순위·칩으로 직접 고른 종목만 기록한다. */
+      if (record !== false) pushRecent(seen);
+      touchWatch(seen);
       S.aiText = ''; S.aiState = 'idle'; S.aiErr = '';
       $('#v-chart').scrollTop = 0;
       renderReport(r);
@@ -1414,7 +1689,7 @@
     html += '<div class="panel">' +
       '<div class="quote">' +
         '<div class="grow">' +
-          '<div class="q-name">' + esc(r.name) +
+          '<div class="q-name">' + esc(r.name) + starBtnHTML(r.symbol, 'star-btn') +
             '<span class="chip ' + (r.market === 'KR' ? '' : 'amber') + '">' + r.market + '</span>' +
             '<span class="chip ' + (statusTx === '장중' ? 'ok' : '') + '">' + statusTx + '</span>' +
             (r.surge && r.surge.on ? '<span class="badge-surge">🟣 실시간 급등 가능성 ' + numTx(r.surge.score, 0) + '</span>' : '') +
@@ -1466,6 +1741,15 @@
     html += '<div class="disclaimer">' + esc(DISCLAIMER) + '</div>';
 
     $('#chartBody').innerHTML = html;
+
+    /* 종목명 옆 ☆/★ — 이 종목을 ⭐ 내 관심에 담기/빼기 */
+    var qStar = $('#chartBody [data-star]');
+    if (qStar) qStar.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleWatch({ symbol: r.symbol, market: r.market, name: r.name, price: r.price, changePct: r.changePct,
+        score: (r.diag || {}).score, signal: (r.diag || {}).signal, surgeOn: !!(r.surge && r.surge.on) });
+    });
 
     /* 차트 툴바 */
     $('#periodBox').addEventListener('click', function (e) {
@@ -2781,7 +3065,7 @@
     if (LockUI.isLocked()) { LockUI.recheck(); return; }
     busy(true);
     Promise.all([loadMarket(), loadScan(), loadNews(), loadRank()]).then(function () { busy(false); });
-    if (S.report) loadReport(S.report.symbol); else loadReport(S.symbol);
+    if (S.report) loadReport(S.report.symbol, false); else loadReport(S.symbol, false);
   }
   $('#btnRefresh').addEventListener('click', function () {
     refreshAll();
@@ -2807,6 +3091,11 @@
     $('#chatLog') && renderChat();
     if (BOOT.app && BOOT.app.name) document.title = BOOT.app.name;
     applyAutoMarket(true);
+    loadWatch();
+    loadRecent();
+    renderWatchChip();
+    renderRecentChips();
+    bindWatchTools();
     buildQuick();
     bindSegs();
     bindRankTools();
@@ -2833,7 +3122,7 @@
     busy(true);
     Promise.all([loadMarket(), loadScan(), loadNews()]).then(function () {
       busy(false);
-      loadReport(S.symbol);
+      loadReport(S.symbol, false);
     });
   }
 

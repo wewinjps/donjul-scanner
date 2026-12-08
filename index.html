@@ -29,11 +29,11 @@
   } catch (e) {}
 })();
 </script>
-<script src="config.js?v=3.1.0"></script>
-<script src="invite-gate.js?v=3.1.0"></script>
+<script src="config.js?v=3.2.0"></script>
+<script src="invite-gate.js?v=3.2.0"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.1.0">
-<link rel="stylesheet" href="standalone.css?v=3.1.0">
+<link rel="stylesheet" href="styles.css?v=3.2.0">
+<link rel="stylesheet" href="standalone.css?v=3.2.0">
 </head>
 <body>
 
@@ -165,7 +165,12 @@
       </div>
       <div class="suggest" id="suggest" hidden></div>
     </div>
-    <div class="gsearch-hint">어느 화면에서든 종목을 찾으면 바로 <b>종목 분석</b>으로 넘어갑니다</div>
+    <div class="recent-row" id="recentRow" hidden>
+      <span class="recent-lbl">최근 본 종목</span>
+      <div class="recent-chips" id="recentChips"></div>
+      <button class="recent-clear" id="recentClear" type="button" aria-label="최근 본 종목 지우기">지우기</button>
+    </div>
+    <div class="gsearch-hint">어느 화면에서든 종목을 찾으면 바로 <b>종목 분석</b>으로 넘어갑니다 · <b>최근 본 종목</b>은 이 브라우저에만 저장됩니다</div>
   </div>
 
   <main class="main">
@@ -207,6 +212,10 @@
       <div class="sec-head">
         <span class="sec-idx">01</span><span class="sec-title">실시간 순위</span>
         <span class="sec-note" id="rankNote">1~100</span>
+      </div>
+      <div class="watch-bar">
+        <button class="chip chip-btn watch-chip" id="watchOnly" type="button" aria-pressed="false" title="내가 담은 관심종목만 보기">⭐ 내 관심 (0)</button>
+        <span class="watch-hint" id="watchHint">순위나 종목 분석에서 <b>☆</b>를 누르면 내 관심에 모입니다</span>
       </div>
       <div class="rank-tools">
         <div class="ch-row" id="rankSort">
@@ -587,9 +596,9 @@
    카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
-  document.write('<scr' + 'ipt src="bridge.js?v=3.1.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.1.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.1.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="bridge.js?v=3.2.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.2.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.2.0"></scr' + 'ipt>');
 })();
 </script>
 </body>
