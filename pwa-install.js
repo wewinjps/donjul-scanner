@@ -32,11 +32,13 @@
       '<button class="djs-i-go" id="djsInstallGo">설치</button>' +
       '<button class="djs-i-x" id="djsInstallX" aria-label="닫기">×</button>';
     document.body.appendChild(el);
+    document.body.classList.add('djs-has-install');
     banner = el;
 
     el.querySelector('#djsInstallX').addEventListener('click', function () {
       try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
       el.remove();
+      document.body.classList.remove('djs-has-install');
       banner = null;
     });
 

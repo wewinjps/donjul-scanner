@@ -10,6 +10,31 @@
   var BOOT = window.initialData || {};
   var DISCLAIMER = (BOOT.app && BOOT.app.disclaimer) ||
     '본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.';
+  var LEGAL = (BOOT.app && BOOT.app.legal) ||
+    ('본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 투자자문업·유사투자자문업·리딩 서비스에 해당하지 않습니다. ' +
+     '표시되는 빨강/보라/파랑 신호와 기준선은 과거 데이터 기반 단순 기술적 수치일 뿐 특정 종목의 거래를 권유·지시하지 않으며, ' +
+     '모든 판단과 책임은 이용자 본인에게 있습니다.');
+
+  /* 법적 고지 — 분석·전략·도우미 화면에 고정 표시 */
+  function legalLine() {
+    return '<div class="legal-line">⚖️ ' + esc(LEGAL) + '</div>';
+  }
+  (function mountLegal() {
+    function openL() { var m = $('#legalModal'); if (m) m.hidden = false; }
+    function closeL() { var m = $('#legalModal'); if (m) m.hidden = true; }
+    function init() {
+      var b;
+      if ((b = $('#btnLegal'))) b.addEventListener('click', openL);
+      if ((b = $('#legalClose'))) b.addEventListener('click', closeL);
+      if ((b = $('#legalModal'))) b.addEventListener('click', function (e) { if (e.target.id === 'legalModal') closeL(); });
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-legal]');
+        if (t) { e.preventDefault(); openL(); }
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
 
   var S = {
     view: 'scan',
@@ -885,7 +910,9 @@
           var c = v == null ? 'flat' : v > 0 ? 'up' : 'down';
           return '<td class="' + c + '">' + (v == null ? '–' : (v > 0 ? '+' : '') + volTx(v)) + '</td>';
         }
-        return '<tr><td class="dim">' + esc(String(f.d).slice(4, 6) + '/' + String(f.d).slice(6, 8)) + '</td>' +
+        var ds = String(f.d || '');
+        var dlab = /^\d{8}$/.test(ds) ? ds.slice(4, 6) + '/' + ds.slice(6, 8) : ds;
+        return '<tr><td class="dim">' + esc(dlab) + '</td>' +
           cell(f.foreign) + cell(f.organ) + cell(f.individual) +
           '<td class="dim">' + esc(f.foreignRate || '–') + '</td></tr>';
       }).join('') + '</tbody></table>';
@@ -1167,6 +1194,7 @@
       '<button class="btn grow" id="goStrategy">전략 · 기준선 보기 →</button>' +
       '<button class="btn ghost" id="promptAsk">캡틴에게 질문</button></div>';
 
+    html += legalLine();
     html += '<div class="disclaimer">' + esc(DISCLAIMER) + '</div>';
 
     $('#chartBody').innerHTML = html;
@@ -2073,8 +2101,9 @@
       '키를 넣으면 그 전략을 문장으로 더 깊게 풀어 씁니다(최대 10초, 실패하면 규칙 기반으로 자동 대체).</div>' +
     '</div>';
 
+    html += legalLine();
     html += '<div class="disclaimer">' + esc(DISCLAIMER) + '<br>상단·하단 기준선은 최근 스윙 고저점과 ATR(14)로 계산한 <b>시뮬레이션 값</b>입니다. ' +
-      '시장 상황에 따라 즉시 무효가 될 수 있으니 주문 전 호가·거래량을 반드시 확인하세요.</div>';
+      '시장 상황에 따라 즉시 무효가 될 수 있으니 주문 전 호가·거래량을 직접 확인하시기 바랍니다.</div>';
 
     $('#strategyBody').innerHTML = html;
     $('#strGoChart').textContent = '일봉 차트 →';
@@ -2255,7 +2284,7 @@
     L.push('③ 시나리오별 관찰 규칙');
     (d.scenarios || []).forEach(function (s) {
       L.push('· ' + s.name + ' — 조건: ' + s.trigger);
-      L.push('  대응: ' + s.plan);
+      L.push('  관찰: ' + s.plan);
     });
     L.push('');
     L.push('④ 오늘 확인할 3가지');
@@ -2444,7 +2473,7 @@
     ['차트의 이동평균·볼린저는 어떻게 켜나요?',
       '분석 탭 차트 위의 [이동평균] [볼린저] 버튼을 누르면 켜고 꺼집니다. 기간은 1M·3M·6M로 바꿀 수 있습니다.'],
     ['이 앱의 분석을 실제 거래 판단에 그대로 써도 되나요?',
-      '참고용 지표 해석입니다. 실제 주문 전에는 호가 잔량, 공시, 거래량을 직접 확인하고, 감수할 수 있는 범위 안에서 비중을 정하세요. 앱은 투자 권유나 수익 보장을 하지 않습니다.']
+      '참고용 지표 해석입니다. 실제 주문 전에는 호가 잔량, 공시, 거래량을 직접 확인해야 합니다. 이 앱은 비중이나 방향을 제안하지 않으며 투자 권유나 수익 보장을 하지 않습니다.']
   ];
   $('#faqList').innerHTML = FAQS.map(function (f, i) {
     return '<div class="faq" data-i="' + i + '"><div class="faq-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg>' + esc(f[0]) + '</div>' +

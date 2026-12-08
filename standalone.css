@@ -64,3 +64,7 @@ html[data-theme="dark"] .preview-note b { color: #ffd98a; }
   .djs-i-s { display: none; }
   .djs-install { gap: 8px; }
 }
+
+/* 하단 탭 바가 없어진 뒤: 설치 배너를 화면 맨 아래로 내리고, 배너가 떠 있을 때 본문이 가리지 않게 여백을 준다 */
+.djs-install { bottom: calc(14px + env(safe-area-inset-bottom)) !important; }
+body.djs-has-install .app { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
