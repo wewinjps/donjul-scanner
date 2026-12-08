@@ -1147,7 +1147,7 @@
     var rows = watchRowData();
     var tm = S.watchAt ? new Date(S.watchAt) : null;
     var tmTx = tm ? ('0' + tm.getHours()).slice(-2) + ':' + ('0' + tm.getMinutes()).slice(-2) : '';
-    $('#rankNote').textContent = '⭐ 내 관심 ' + rows.length + '종목' +
+    $('#rankNote').textContent = '⭐ 내 관심 ' + rows.length + '종목 · 전체 시장' +
       (tmTx ? ' · ' + tmTx + ' 갱신' : '') + (S.autoRefresh ? ' · 15초 자동' : ' · 자동갱신 꺼짐');
     if (!rows.length) {
       el.innerHTML = '<div class="panel-pad"><div class="sm b">아직 담은 관심종목이 없습니다</div>' +
