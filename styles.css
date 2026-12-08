@@ -1126,3 +1126,55 @@ body { font-size: 15.5px; }
 }
 .legal-lead b { color: var(--amber-2); }
 .legal-end { margin-top: 16px !important; font-size: 10.5px; color: var(--tx-3); font-family: var(--f-n); }
+
+/* ── 화면 보호: 복사 방지 · 이탈 블러 · 기기 워터마크 ─────── */
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+input, textarea, [contenteditable="true"], #inviteUrlBox {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.away-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 380;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(3px);
+  transition: opacity .18s ease;
+}
+.away-veil[hidden] { display: none; }
+.away-in {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--tx-2); font-weight: 600;
+}
+.away-in span { font-size: 28px; line-height: 1; }
+body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
+
+.wm-layer {
+  position: fixed;
+  left: -20%; top: -20%;
+  width: 140%; height: 140%;
+  z-index: 55;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 110px;
+  align-content: space-around;
+  justify-items: center;
+  transform: rotate(-18deg);
+  opacity: .05;
+  overflow: hidden;
+  user-select: none;
+}
+.wm-layer span {
+  font-family: var(--f-n);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  white-space: nowrap;
+  color: var(--tx);
+}

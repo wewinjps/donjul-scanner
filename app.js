@@ -137,6 +137,59 @@
     return 'df_' + fp() + '_' + rnd.replace(/^dv_/, '');
   })();
 
+  /* ───────────── 화면 보호 (복사 방지 · 이탈 블러 · 기기 워터마크) ───────────── */
+  (function guard() {
+    function inField(t) {
+      return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    }
+    document.addEventListener('contextmenu', function (e) {
+      if (!inField(e.target)) e.preventDefault();
+    });
+    function allowedNode(n) {
+      var el = n && (n.nodeType === 1 ? n : n.parentNode);
+      return !!(el && el.closest && el.closest('#inviteUrlBox, .legal-body, .legal-lead'));
+    }
+    document.addEventListener('copy', function (e) {
+      var sel = window.getSelection && window.getSelection();
+      if (inField(document.activeElement) || (sel && sel.rangeCount && allowedNode(sel.anchorNode))) return;
+      e.preventDefault();
+    });
+    document.addEventListener('dragstart', function (e) {
+      if (!inField(e.target)) e.preventDefault();
+    });
+
+    var veilEl = null;
+    function veil(on) {
+      document.body.classList.toggle('is-away', on);
+      if (!veilEl) {
+        veilEl = document.createElement('div');
+        veilEl.id = 'awayVeil';
+        veilEl.className = 'away-veil';
+        veilEl.innerHTML = '<div class="away-in"><span>👀</span>화면을 가렸습니다 · 돌아오면 바로 보입니다</div>';
+        veilEl.hidden = true;
+        document.body.appendChild(veilEl);
+      }
+      veilEl.hidden = !on;
+    }
+    document.addEventListener('visibilitychange', function () { veil(!!document.hidden); });
+    window.addEventListener('blur', function () {
+      setTimeout(function () { if (!document.hasFocus()) veil(true); }, 160);
+    });
+    window.addEventListener('focus', function () { veil(false); });
+
+    try {
+      var code = String(DEVICE || '').replace(/^df_[a-z0-9]+_/, '').slice(-6).toUpperCase() || 'LOCAL';
+      var wm = document.createElement('div');
+      wm.className = 'wm-layer';
+      wm.setAttribute('aria-hidden', 'true');
+      var txt = '돈줄스캐너 BETA · ' + code;
+      var cells = [];
+      for (var i = 0; i < 36; i++) cells.push('<span>' + txt + '</span>');
+      wm.innerHTML = cells.join('');
+      document.body.appendChild(wm);
+    } catch (e) {}
+  })();
+
   function withDev(url) {
     return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'd=' + encodeURIComponent(DEVICE);
   }
