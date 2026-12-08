@@ -1063,12 +1063,12 @@
     }
     if (path === 'rank') {
       var mk = (arg('market') || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
-      var st = arg('sort') || 'score';
+      var sortKey = arg('sort') || 'score';
       var rr = rankRows(mk);
-      if (st === 'change') rr = rr.slice().sort(function (a, b) { return b.changePct - a.changePct; });
-      else if (st === 'surge') rr = rr.slice().sort(function (a, b) { return b.surge - a.surge; });
+      if (sortKey === 'change') rr = rr.slice().sort(function (a, b) { return b.changePct - a.changePct; });
+      else if (sortKey === 'surge') rr = rr.slice().sort(function (a, b) { return b.surge - a.surge; });
       rr.forEach(function (r, i) { r.rank = i + 1; });
-      return json({ ok: true, asOf: asOf, market: mk, sort: st, count: rr.length, items: rr,
+      return json({ ok: true, asOf: asOf, market: mk, sort: sortKey, count: rr.length, items: rr,
                     note: '미리보기 예시 순위입니다.' });
     }
     if (path === 'news') {
