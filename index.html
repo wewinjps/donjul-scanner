@@ -214,7 +214,7 @@
     <div>© 2026 DonjulScanner Lab · 제작 김하늘</div>
     <div>결제·구독·광고 없는 0원 앱 · 모든 기능 무료</div>
     <div>시세 출처: 네이버 금융 공개 데이터, Nasdaq 공개 히스토리(Yahoo Finance 보조)</div>
-    <div class="foot-warn">본 앱의 분석·목표가 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.</div>
+    <div class="foot-warn">본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.</div>
   </footer>
 
   <nav class="tabs" id="tabs" role="tablist">
@@ -300,21 +300,21 @@
   <div class="lk-foot"><span>돈줄스캐너</span> · DONJULSCANNER</div>
 </div>
 
-<!-- ═══ 선착순 100명 무료 베타 마감 ═══ -->
+<!-- ═══ 선착순 무료 베타 마감 (기본 330명) ═══ -->
 <div class="lockscreen quota-screen" id="quotaScreen" hidden>
   <div class="lk-in">
-    <div class="lk-badge"><i class="lk-dot"></i>BETA · 100 SEATS</div>
+    <div class="lk-badge"><i class="lk-dot"></i><span id="quotaBadge">BETA · 330 SEATS</span></div>
     <div class="lk-ico" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 8.4V5.6A1.6 1.6 0 0 1 4.6 4h2.8M16.6 4h2.8A1.6 1.6 0 0 1 21 5.6v2.8M21 15.6v2.8a1.6 1.6 0 0 1-1.6 1.6h-2.8M7.4 20H4.6A1.6 1.6 0 0 1 3 18.4v-2.8"/>
         <path d="M6.6 15.5l3.6-4.2 2.7 2.3 5-5.9"/><path d="M13.4 6.9h3.6v3.6"/>
       </svg>
     </div>
-    <h1 class="lk-title" id="quotaTitle">선착순 100명<br>무료 베타가 마감됐어요</h1>
-    <p class="lk-msg" id="quotaMsg">선착순 100명 무료 베타 체험이 마감되었습니다.</p>
+    <h1 class="lk-title" id="quotaTitle">선착순 330명<br>무료 베타가 마감됐어요</h1>
+    <p class="lk-msg" id="quotaMsg">선착순 330명 무료 베타 체험이 마감되었습니다.</p>
     <div class="qs-gauge">
       <div class="qs-bar"><div class="qs-fill" id="quotaFill" style="width:100%"></div></div>
-      <div class="qs-num"><b id="quotaCount">100</b><span id="quotaMax">/ 100명 참여</span></div>
+      <div class="qs-num"><b id="quotaCount">330</b><span id="quotaMax">/ 330명 참여</span></div>
     </div>
     <p class="lk-sub">정식 오픈과 추가 자리 소식은 가장 먼저 알려드립니다.<br>초대 코드를 받으셨다면 운영자에게 문의해 주세요.</p>
     <button class="lk-unlock" id="quotaAdminBtn">관리자 확인</button>
@@ -364,16 +364,16 @@
     <div class="spread" style="gap:8px;margin-bottom:8px">
       <div class="grow">
         <div class="xs dim">현재 데모 참여 인원</div>
-        <div class="b mono" id="demoCount" style="font-size:16px;margin-top:2px">– / 100명</div>
+        <div class="b mono" id="demoCount" style="font-size:16px;margin-top:2px">– / –명</div>
       </div>
       <span class="chip on-state" id="demoState">확인 중</span>
     </div>
     <div class="row" style="gap:8px">
-      <button class="btn ghost grow" id="demoToggle">100명 제한 끄기</button>
+      <button class="btn ghost grow" id="demoToggle">베타 인원 제한 끄기</button>
       <button class="btn ghost grow" id="demoReset">참여 목록 초기화</button>
     </div>
     <div class="row" style="gap:8px;margin-top:8px">
-      <input class="input" id="demoMax" type="number" inputmode="numeric" min="1" max="2000" placeholder="인원 상한 (예: 100)">
+      <input class="input" id="demoMax" type="number" inputmode="numeric" min="1" max="2000" placeholder="인원 상한 (예: 330)">
       <button class="btn ghost" id="demoMaxSave">상한 저장</button>
     </div>
     <div class="form-note" id="demoOut" hidden></div>

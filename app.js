@@ -9,7 +9,7 @@
 
   var BOOT = window.initialData || {};
   var DISCLAIMER = (BOOT.app && BOOT.app.disclaimer) ||
-    '본 앱의 분석·목표가 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.';
+    '본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.';
 
   var S = {
     view: 'scan',
@@ -326,7 +326,7 @@
              isLocked: function () { return on; } };
   })();
 
-  /* ───────────── 선착순 무료 베타 (100명 제한) ───────────── */
+  /* ───────────── 선착순 무료 베타 (인원 제한) ───────────── */
   var QuotaUI = (function () {
     var closed = false;
     var mounted = false;
@@ -344,7 +344,7 @@
       if (closed) return;
       closed = true;
       var n = (d && d.count != null) ? d.count : null;
-      var m = (d && d.max != null) ? d.max : 100;
+      var m = (d && d.max != null) ? d.max : 330;
       var cEl = $('#quotaCount'), mEl = $('#quotaMax'), fEl = $('#quotaFill'),
           msgEl = $('#quotaMsg'), tEl = $('#quotaTitle');
       if (cEl) cEl.textContent = (n == null ? m : n);
@@ -352,6 +352,8 @@
       if (fEl) fEl.style.width = '100%';
       if (msgEl && d && d.message) msgEl.textContent = d.message;
       if (tEl) tEl.innerHTML = '선착순 ' + m + '명<br>무료 베타가 마감됐어요';
+      var bg = $('#quotaBadge');
+      if (bg) bg.textContent = 'BETA · ' + m + ' SEATS';
       document.body.classList.add('is-closed');
       var scr = $('#quotaScreen');
       if (scr) scr.hidden = false;
@@ -386,7 +388,7 @@
         st.className = 'chip on-state ' + (d.enabled === false ? '' : (fullNow ? 'bad' : 'ok'));
       }
       var tg = $('#demoToggle');
-      if (tg) tg.textContent = d.enabled === false ? '100명 제한 켜기' : '100명 제한 끄기';
+      if (tg) tg.textContent = d.enabled === false ? '베타 인원 제한 켜기' : '베타 인원 제한 끄기';
       var mx = $('#demoMax');
       if (mx && document.activeElement !== mx) mx.value = String(d.max || '');
       setSeats(d);
@@ -410,8 +412,8 @@
         var on = !(state && state.enabled === false);
         adminDemo('toggle', { enabled: !on }, b, '저장 중…', function (d) {
           return d.enabled === false
-            ? '100명 제한을 껐습니다. 지금은 누구나 들어올 수 있습니다.'
-            : '100명 제한을 켰습니다. 현재 ' + (d.count || 0) + '/' + (d.max || 0) + '명.';
+            ? '베타 인원 제한을 껐습니다. 지금은 누구나 들어올 수 있습니다.'
+            : '베타 인원 제한을 켰습니다. 현재 ' + (d.count || 0) + '/' + (d.max || 0) + '명.';
         });
       });
       if ((b = $('#demoReset'))) b.addEventListener('click', function () {
@@ -769,7 +771,7 @@
 
   function flowTable(r) {
     if (r.market !== 'KR') {
-      return '<div class="panel-pad muted sm">미국 종목은 네이버 금융에서 개인별 수급(외국인·기관 순매수)을 제공하지 않습니다. ' +
+      return '<div class="panel-pad muted sm">미국 종목은 네이버 금융에서 개인별 수급(외국인·기관 순유입)을 제공하지 않습니다. ' +
         '대신 거래량 비율과 추세로 수급 강도를 판단합니다.</div>';
     }
     if (!r.flow || !r.flow.length) return '<div class="panel-pad muted sm">수급 데이터가 없습니다.</div>';
@@ -850,7 +852,7 @@
     '</div>';
 
     html += '<div style="margin-top:12px" class="row">' +
-      '<button class="btn grow" id="goStrategy">전략 · 목표가 보기 →</button>' +
+      '<button class="btn grow" id="goStrategy">전략 · 기준선 보기 →</button>' +
       '<button class="btn ghost" id="promptAsk">캡틴에게 질문</button></div>';
 
     html += '<div class="disclaimer">' + esc(DISCLAIMER) + '</div>';
@@ -1159,11 +1161,11 @@
         '<span class="lad-px" style="color:' + col + '">' + priceTx(price, r.market) + '</span>' +
         '<span class="lad-d">' + (dpct == null ? '' : (dpct > 0 ? '+' : '') + numTx(dpct, 1) + '%') + '</span></div>');
     }
-    row('2차 목표', lv.r2, 'res');
-    row('1차 목표', lv.r1, 'res');
+    row('2차 상단 기준선', lv.r2, 'res');
+    row('1차 상단 기준선', lv.r1, 'res');
     row('현재가', r.price, 'cur');
     row('1차 지지', lv.s1, 'sup');
-    row('손절 기준', lv.stop, 'stop');
+    row('하단 방어선', lv.stop, 'stop');
     return '<div class="ladder">' + rows.join('') + '</div>';
   }
 
@@ -1197,7 +1199,7 @@
 
     html += '<div class="sec-head"><span class="sec-idx">CH</span><span class="sec-title">체크 포인트</span><span class="sec-note">WHY</span></div>';
     html += '<div class="panel panel-pad"><ul class="bullets">' + (d.reasons || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') +
-      '<li>손익비(1차 목표 ÷ 손절폭): ' + (r.levels && r.levels.rr != null ? numTx(r.levels.rr, 2) + '배' : '계산 불가') + ' — 2배 이상이면 진입 근거가 상대적으로 탄탄합니다.</li>' +
+      '<li>손익비(1차 상단 기준선 ÷ 하단 방어선 폭): ' + (r.levels && r.levels.rr != null ? numTx(r.levels.rr, 2) + '배' : '계산 불가') + ' — 2배 이상이면 손익 구조가 상대적으로 탄탄합니다.</li>' +
       '</ul></div>';
 
     html += '<div class="sec-head"><span class="sec-idx">AI</span><span class="sec-title">AI 대응전략</span><span class="sec-note">GEMINI · GROQ</span></div>';
@@ -1212,7 +1214,7 @@
       '생성에는 5~10초가 걸릴 수 있고, 실패해도 규칙 기반 진단은 그대로 유효합니다.</div>' +
     '</div>';
 
-    html += '<div class="disclaimer">' + esc(DISCLAIMER) + '<br>목표가·손절가는 최근 스윙 고저점과 ATR(14)로 계산한 <b>시뮬레이션 값</b>입니다. ' +
+    html += '<div class="disclaimer">' + esc(DISCLAIMER) + '<br>상단·하단 기준선은 최근 스윙 고저점과 ATR(14)로 계산한 <b>시뮬레이션 값</b>입니다. ' +
       '시장 상황에 따라 즉시 무효가 될 수 있으니 주문 전 호가·거래량을 반드시 확인하세요.</div>';
 
     $('#strategyBody').innerHTML = html;
@@ -1320,7 +1322,7 @@
   }
 
   /* ───────────── chat ───────────── */
-  var QUICK_Q = ['RSI가 뭐예요?', '지금 종목 어때?', '손절은 어떻게 정해?', '수급은 어떻게 봐?', '앱 사용법 알려줘'];
+  var QUICK_Q = ['RSI가 뭐예요?', '지금 종목 어때?', '하단 방어선은 어떻게 정해?', '수급은 어떻게 봐?', '앱 사용법 알려줘'];
 
   function pushChat(role, text, who) {
     S.chat.push({ role: role, text: text, who: who });
@@ -1371,16 +1373,16 @@
   var FAQS = [
     ['상승 모멘텀 후보와 하락 주의는 어떻게 나뉘나요?',
       '등락률, 5·20·60일 이동평균 배열, RSI(14), MACD, 거래량 비율, 20일선 이격도를 가중 합산해 0~100점을 냅니다. 62점 이상이면 상승 모멘텀 후보, 38점 이하면 하락·과열 주의입니다. 점수는 절대적 예측이 아니라 현재 상태의 요약입니다.'],
-    ['목표가와 손절가는 무엇으로 계산하나요?',
-      '최근 180일 스윙 고점·저점을 1.2% 이내로 군집화해 지지·저항을 만들고, 현재가 위 가장 가까운 저항을 1차 목표, 그 다음을 2차 목표로 씁니다. 손절은 가장 가까운 지지에서 ATR(14)의 0.5배를 뺀 값입니다.'],
+    ['상단·하단 기준선은 무엇으로 계산하나요?',
+      '최근 180일 스윙 고점·저점을 1.2% 이내로 군집화해 지지·저항을 만들고, 현재가 위 가장 가까운 저항을 1차 상단 기준선, 그 다음을 2차 상단 기준선으로 표시합니다. 하단 방어선은 가장 가까운 지지에서 ATR(14)의 0.5배를 뺀 값입니다.'],
     ['미국 종목 수급은 왜 없나요?',
-      '네이버 금융 공개 데이터가 미국 종목의 외국인·기관 순매수를 제공하지 않습니다. 대신 거래량 비율, 추세, MACD로 수급 강도를 대체 해석합니다.'],
+      '네이버 금융 공개 데이터가 미국 종목의 외국인·기관 순유입을 제공하지 않습니다. 대신 거래량 비율, 추세, MACD로 수급 강도를 대체 해석합니다.'],
     ['AI 키는 어디에 저장되나요?',
       '서버로 저장되지 않습니다. 기본은 이 탭을 닫으면 사라지는 세션 저장소에, "기억하기"를 체크하면 이 브라우저의 로컬 저장소에만 남습니다.'],
     ['차트의 이동평균·볼린저는 어떻게 켜나요?',
       '분석 탭 차트 위의 [이동평균] [볼린저] 버튼을 누르면 켜고 꺼집니다. 기간은 1M·3M·6M로 바꿀 수 있습니다.'],
-    ['이 앱의 분석을 그대로 매매에 써도 되나요?',
-      '참고용 정보입니다. 실제 주문 전에는 호가 잔량, 공시, 거래량을 직접 확인하고, 손실 감수 범위 안에서 비중을 정하세요. 앱은 투자 권유나 수익 보장을 하지 않습니다.']
+    ['이 앱의 분석을 실제 거래 판단에 그대로 써도 되나요?',
+      '참고용 지표 해석입니다. 실제 주문 전에는 호가 잔량, 공시, 거래량을 직접 확인하고, 감수할 수 있는 범위 안에서 비중을 정하세요. 앱은 투자 권유나 수익 보장을 하지 않습니다.']
   ];
   $('#faqList').innerHTML = FAQS.map(function (f, i) {
     return '<div class="faq" data-i="' + i + '"><div class="faq-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg>' + esc(f[0]) + '</div>' +

@@ -11,7 +11,7 @@
    2) 미리보기 모드 (기본값)
       DONJUL_API 가 없으면 내장 예시 데이터로 화면 전체를 동작시킵니다.
       실제 시세가 아니며, 화면 위에 '미리보기 모드' 띠가 항상 떠 있습니다.
-      ?full=1  → 선착순 마감 화면을 미리 보는 스위치
+      ?full=1  → 선착순 마감 화면(기본 330명)을 미리 보는 스위치
       관리자 PIN 은 window.DONJUL_ADMIN_PIN(기본 "100458") 과 같습니다.
 
    ※ 실명·연락처는 어디에도 넣지 않습니다.
@@ -266,12 +266,12 @@
 
   var SAMPLE_NEWS = [
     { title: '반도체 수출 3개월 연속 증가… HBM 라인 증설 속도', office: '연합인포맥스', summary: '메모리 고정거래가 상승과 함께 설비투자 확대가 이어지고 있다.', tags: ['반도체', '실적'], affects: ['005930', '000660', 'MU'] },
-    { title: '미 연준 위원 "물가 둔화 확인되면 인하 여지"', office: '로이터', summary: '금리 인하 기대가 되살아나며 성장주 중심으로 매수세가 유입됐다.', tags: ['금리·연준'], affects: ['NVDA', 'TSLA', 'SOXL'] },
+    { title: '미 연준 위원 "물가 둔화 확인되면 인하 여지"', office: '로이터', summary: '금리 인하 기대가 되살아나며 성장주 중심으로 빨강 흐름이 이어졌다.', tags: ['금리·연준'], affects: ['NVDA', 'TSLA', 'SOXL'] },
     { title: '방산 수주 잔고 사상 최대… 유럽 추가 계약 논의', office: '한국경제', summary: '유럽향 방공·장갑차 계약 협상이 진행 중이라는 관측이 나왔다.', tags: ['방산·조선'], affects: ['012450'] },
     { title: '원전 기자재 발주 재개, 두산에너빌리티 수혜 기대', office: '매일경제', summary: '체코·영국 원전 프로젝트의 기자재 발주가 재개됐다.', tags: ['원전·전력'], affects: ['034020'] },
     { title: '2차전지 업황 바닥 논쟁… 재고 조정은 2분기까지', office: '서울경제', summary: '전기차 수요 둔화로 셀 업체의 가동률 회복이 늦어지고 있다.', tags: ['2차전지'], affects: ['373220', '086520'] },
     { title: '희토류 공급망 재편… 비중국 생산 확대 움직임', office: '블룸버그', summary: '미국·호주 광산의 생산 확대 계획이 잇따라 발표됐다.', tags: ['중국·관세'], affects: ['USAR'] },
-    { title: '외국인 순매수 사흘째… 반도체·플랫폼 집중', office: '연합뉴스', summary: '외국인과 기관이 동반 순매수를 이어가며 지수 하단을 지지했다.', tags: ['수급'], affects: ['005930', '035420'] },
+    { title: '외국인 순유입 사흘째… 반도체·플랫폼 집중', office: '연합뉴스', summary: '외국인과 기관이 동반 순유입을 이어가며 지수 하단을 지지했다.', tags: ['수급'], affects: ['005930', '035420'] },
     { title: '엔비디아 데이터센터 매출 전망 상향', office: 'CNBC', summary: 'AI 서버 수요가 예상보다 강하다는 분석이 나왔다.', tags: ['AI', '반도체'], affects: ['NVDA', 'AMD', 'SOXL'] }
   ];
 
@@ -356,18 +356,18 @@
         score: it.score, signal: it.signal, label: it.label,
         summary: u.name + ' ' + (q.changePct > 0 ? '+' : '') + q.changePct + '% — 종합 점수 ' + it.score + '점(' + it.label + '). ' +
           'RSI ' + it.rsi + ', 20일선 이격 ' + (it.deviation > 0 ? '+' : '') + it.deviation + '%, 거래량 ' + it.volumeRatio + '배. ' +
-          '1차 목표 ' + f(r1) + ' / 손절 ' + f(stop) + ' 기준으로 대응 구간을 잡을 수 있습니다.',
+          '1차 상단 기준선 ' + f(r1) + ' / 하단 방어선 ' + f(stop) + ' 기준으로 대응 구간을 잡을 수 있습니다.',
         reasons: [
           '5·20·60일선 배열: ' + it.maAlign,
-          'RSI ' + it.rsi + ' — ' + (it.rsi >= 70 ? '과열권, 추격 매수 부담' : (it.rsi <= 30 ? '침체권, 반등 확인 필요' : '중립 구간, 추세 지속 여지')),
+          'RSI ' + it.rsi + ' — ' + (it.rsi >= 70 ? '과열권, 상승 과열 부담' : (it.rsi <= 30 ? '침체권, 반등 확인 필요' : '중립 구간, 추세 지속 여지')),
           '20일선 이격 ' + (it.deviation > 0 ? '+' : '') + it.deviation + '% — ' + (Math.abs(it.deviation) > 8 ? '단기 과열/침체' : '적정 범위'),
           '거래량 20일 평균의 ' + it.volumeRatio + '배 — ' + (it.volumeRatio >= 1.5 ? '수급 유입' : (it.volumeRatio < 0.7 ? '거래 위축' : '평균 수준')),
           '최근 수급: 외국인 +14.2만주 / 기관 +3.8만주 (예시)'
         ],
         scenarios: [
-          { name: '상승', trigger: '종가가 ' + f(r1) + ' 이상 + 거래량 20일 평균 1.3배', plan: '1차 목표 ' + f(r1) + ', 2차 목표 ' + f(round(r1 + (r1 - price) * 0.618, 2)) + '. 목표가 도달 시 절반 익절, 나머지는 5일선 이탈까지 보유.' },
+          { name: '상승', trigger: '종가가 ' + f(r1) + ' 이상 + 거래량 20일 평균 1.3배', plan: '1차 상단 기준선 ' + f(r1) + ', 2차 상단 기준선 ' + f(round(r1 + (r1 - price) * 0.618, 2)) + '. 1차 기준선 도달 시 일부 비중 축소, 나머지는 5일선 이탈까지 관찰.' },
           { name: '중립', trigger: f(s1) + ' ~ ' + f(r1) + ' 박스', plan: '20일선(' + f(last(s.ma20)) + ') 부근 분할 접근, 박스 상단에서 비중 축소.' },
-          { name: '하락', trigger: '종가가 ' + f(s1) + ' 이탈', plan: '손절 기준 ' + f(stop) + '. 이탈 시 비중 축소 후 다음 지지 확인.' }
+          { name: '하락', trigger: '종가가 ' + f(s1) + ' 이탈', plan: '하단 방어선 ' + f(stop) + '. 이탈 시 비중 축소 후 다음 지지 확인.' }
         ]
       },
       sources: ['미리보기 예시 데이터', '실제 백엔드 연결 시 네이버 금융 공개 데이터']
@@ -387,7 +387,7 @@
   function quotaState() {
     var q = st('quota', null);
     if (!q) {
-      q = { enabled: true, max: 100, count: 63, message: '선착순 100명 무료 베타 체험이 마감되었습니다.' };
+      q = { enabled: true, max: 330, count: 198, message: '선착순 330명 무료 베타 체험이 마감되었습니다.' };
       setSt('quota', q);
     }
     return q;
@@ -453,7 +453,7 @@
     if (path === 'load') {
       return json({
         app: { name: '돈줄스캐너', sub: '돈줄을 먼저 읽는 주식분석기', version: '1.1',
-               disclaimer: '본 앱의 분석·목표가 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.' },
+               disclaimer: '본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.' },
         universe: UNIVERSE.map(function (u) { return { symbol: u.symbol, name: u.name, market: u.market, sector: u.sector }; }),
         focus: FOCUS, preview: true
       });
@@ -463,7 +463,7 @@
       if (FULL_PREVIEW) {
         return json({ ok: false, allowed: false, quota_exceeded: true, enabled: true,
                       count: sq.max, max: sq.max, remaining: 0,
-                      message: sq.message || '선착순 100명 무료 베타 체험이 마감되었습니다.' });
+                      message: sq.message || '선착순 330명 무료 베타 체험이 마감되었습니다.' });
       }
       var out = quotaOut(sq);
       out.allowed = true;
@@ -528,7 +528,7 @@
         '② 시나리오\n' + d.scenarios.map(function (x) {
           return '· ' + x.name + ': ' + x.trigger + ' → ' + x.plan;
         }).join('\n') + '\n\n' +
-        '③ 오늘 확인할 것\n· 1차 목표 ' + lv.r1 + ' 부근 거래량\n· 20일선 이탈 여부\n· 외국인·기관 순매수 지속 여부\n\n' +
+        '③ 오늘 확인할 것\n· 1차 상단 기준선 ' + lv.r1 + ' 부근 거래량\n· 20일선 이탈 여부\n· 외국인·기관 순유입 지속 여부\n\n' +
         '실제 AI(Gemini·Groq) 전략과 실시간 수치는 백엔드를 연결하면 켜집니다.';
       return json({ ok: true, provider: 'preview', text: txt });
     }
