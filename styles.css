@@ -696,6 +696,7 @@ body.is-locked .loading-bar { display: none !important; }
 }
 .admin-sep::before, .admin-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .chip.on-state { font-family: var(--f-n); font-size: 9.5px; padding: 2px 7px; }
+.admin-inline-btn { white-space: nowrap; flex: none; }
 
 /* 모달은 잠금 화면(120) 위에 떠야 잠금 해제 PIN 을 입력할 수 있다 */
 .modal { z-index: 210; }

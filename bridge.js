@@ -292,6 +292,12 @@
     });
   }
 
+  function fmtPx(v, market) {
+    if (v == null) return '-';
+    return market === 'US' ? '$' + Number(v).toFixed(2)
+      : Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 0 }) + '원';
+  }
+
   function analyze(sym) {
     var u = UNIVERSE.filter(function (x) { return x.symbol === sym; })[0];
     if (!u) return { ok: false, error: '미리보기 모드에서는 예시 14종목만 분석합니다. (삼성전자, NVDA, SOXL 등)' };
@@ -521,18 +527,18 @@
     if (path === 'ai') {
       var rp = body.symbol ? analyze(body.symbol) : null;
       if (!rp || !rp.ok) {
-        return json({ ok: true, provider: 'preview', text: '미리보기 모드입니다. 분석 탭에서 예시 종목(삼성전자·NVDA·SOXL 등)을 먼저 선택해 주세요.' });
+        return json({ ok: true, provider: '미리보기', text: '미리보기 모드입니다. 분석 탭에서 예시 종목(삼성전자·NVDA·SOXL 등)을 먼저 선택해 주세요.' });
       }
       var d = rp.diag, lv = rp.levels, ind = rp.ind;
       var txt = '【미리보기 예시 답변】\n\n' +
-        '① 한 줄 진단 — ' + rp.name + '은(는) 현재 ' + d.label + '(점수 ' + d.score + '점)입니다. ' +
+        '① 한 줄 진단 — ' + rp.name + ' — 현재 ' + d.label + '(점수 ' + d.score + '점)입니다. ' +
         'RSI ' + ind.rsi + ', 20일선 이격 ' + ind.deviation + '%, 거래량 ' + ind.volumeRatio + '배.\n\n' +
         '② 시나리오\n' + d.scenarios.map(function (x) {
           return '· ' + x.name + ': ' + x.trigger + ' → ' + x.plan;
         }).join('\n') + '\n\n' +
-        '③ 오늘 확인할 것\n· 1차 상단 기준선 ' + lv.r1 + ' 부근 거래량\n· 20일선 이탈 여부\n· 외국인·기관 순유입 지속 여부\n\n' +
+        '③ 오늘 확인할 것\n· 1차 상단 기준선 ' + fmtPx(lv.r1, rp.market) + ' 부근 거래량\n· 20일선 이탈 여부\n· 외국인·기관 순유입 지속 여부\n\n' +
         '실제 AI(Gemini·Groq) 전략과 실시간 수치는 백엔드를 연결하면 켜집니다.';
-      return json({ ok: true, provider: 'preview', text: txt });
+      return json({ ok: true, provider: '미리보기', text: txt });
     }
     return json({ ok: false, error: '미리보기 모드에 없는 경로: ' + path });
   };
