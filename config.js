@@ -8,7 +8,7 @@
    백엔드는 이 폴더의 server.py (products/stock-analyzer/app.py 를 감싼 것)입니다.
    자세한 절차는 BACKEND.md 를 보세요.
 */
-window.DONJUL_API = "";
+window.DONJUL_API = "https://donjul-api.onrender.com";
 
 /* 관리자 PIN — 피클 미니앱의 관리자 PIN 과 같게 둡니다(실제 검증은 서버가 합니다). */
 window.DONJUL_ADMIN_PIN = "100458";

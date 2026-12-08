@@ -740,7 +740,7 @@
       if (closed) return;
       closed = true;
       var n = (d && d.count != null) ? d.count : null;
-      var m = (d && d.max != null) ? d.max : 330;
+      var m = (d && d.max != null) ? d.max : 50;
       var cEl = $('#quotaCount'), mEl = $('#quotaMax'), fEl = $('#quotaFill'),
           msgEl = $('#quotaMsg'), tEl = $('#quotaTitle');
       if (cEl) cEl.textContent = (n == null ? m : n);

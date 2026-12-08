@@ -98,6 +98,12 @@
 
   if (outerOk && !needRoom) return;
 
+  /* 비밀번호를 넣기 전에 반드시 보이는 경고 문구 */
+  var LEGAL_COPY = '<b>⚠️ 무단 복제·배포 및 유출 금지</b><br>' +
+    '본 서비스의 화면·데이터·초대 링크를 운영자 허가 없이 외부(타 채팅방·SNS 등)로 ' +
+    '무단 복제, 배포, 캡처 유출할 경우 <b>저작권법 및 관련 법령에 따라 민·형사상 법적 책임</b>을 ' +
+    '물을 수 있습니다.';
+
   /* ── 화면 ──────────────────────────────────────────────── */
   var CSS = ''
     + 'html.djs-locked,html.djs-locked body{overflow:hidden!important;background:#05070a!important}'
@@ -131,7 +137,14 @@
     + '.djs-gate .dg-admin button:active{transform:translateY(1px)}'
     + '.djs-gate .dg-err{min-height:15px;font-size:11.5px;color:#ff5d6c}'
     + '.djs-gate .dg-brand{font-size:10px;color:#39434f;font-family:ui-monospace,Menlo,monospace;letter-spacing:.14em}'
-    + '.djs-gate .dg-note{font-size:10.5px;color:#4d5a68;line-height:1.6}';
+    + '.djs-gate .dg-note{font-size:10.5px;color:#4d5a68;line-height:1.6}'
+    /* ── 무단 복제·배포 금지 경고 (비밀번호 입력 전에 항상 보이게) ── */
+    + '.djs-gate .dg-legal{width:100%;max-width:342px;margin:16px auto 0;text-align:left;'
+    + 'border:1px solid rgba(255,93,108,.55);border-left:3px solid #ff5d6c;border-radius:11px;'
+    + 'background:linear-gradient(180deg,rgba(255,93,108,.13),rgba(255,93,108,.05));'
+    + 'padding:11px 13px;font-size:11.5px;line-height:1.7;color:#ffc9ce;font-weight:600;word-break:keep-all}'
+    + '.djs-gate .dg-legal b{color:#fff;font-weight:900}'
+    + '.djs-gate .dg-foot .dg-legal{margin:0 0 2px}';
 
   function useCss() {
     if (document.getElementById('djs-gate-css')) return;
@@ -179,6 +192,7 @@
         '<h1>🔒 카카오톡 전용 링크로만 접속할 수 있는 비공개 앱입니다.</h1>' +
         '<p class="dg-sub">공유받은 <b>카카오톡 링크</b>를 눌러 들어와 주세요.<br>' +
           '일반 브라우저 주소창이나 바탕화면 바로가기로는 열리지 않습니다.</p>' +
+        '<div class="dg-legal">' + LEGAL_COPY + '</div>' +
         '<div class="dg-tag">PRIVATE · KAKAOTALK ONLY</div>' +
       '</div>' +
       '<div class="dg-foot">' +
@@ -214,6 +228,7 @@
         '<div class="dg-tag">ROOM LOCK · STEP 2 / 2</div>' +
       '</div>' +
       '<div class="dg-foot">' +
+        '<div class="dg-legal">' + LEGAL_COPY + '</div>' +
         '<div class="dg-admin">' +
           '<input id="dgRoom" type="password" inputmode="numeric" maxlength="8" autocomplete="off" ' +
             'spellcheck="false" placeholder="방 비밀번호" aria-label="방 입장 비밀번호">' +

@@ -13,6 +13,9 @@ from flask import request
 
 import app as A
 
+# gunicorn(server:app) 이 부를 WSGI 앱. app.py 는 한 줄도 고치지 않는다.
+app = A.app
+
 # github.io 어디서든, 그리고 로컬 개발 주소에서 온 요청만 허용한다.
 ALLOW_HOSTS = ("github.io", "localhost", "127.0.0.1")
 

@@ -1421,3 +1421,45 @@ body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
 }
 .watch-hint b { color: var(--amber); font-weight: 700; }
 .watch-hint[hidden] { display: none; }
+
+/* ═══════════════════════════════════════════════════════════════
+   좁은 폭 헤더 — '돈줄스캐너' 끝 글자까지 한눈에 (390px 기준 실측 보정)
+   ═══════════════════════════════════════════════════════════════ */
+@media (max-width: 430px) {
+  .hdr-in { padding: 10px 11px 9px; gap: 8px; }
+  .brand { gap: 8px; }
+  .brand-mark { width: 38px; height: 38px; border-radius: 10px; }
+  .brand-mark svg { width: 23px; height: 23px; }
+  .brand-name { font-size: 21px; letter-spacing: -.05em; }
+  .brand-sub { font-size: 10.5px; }
+  .menu-btn { width: 40px; height: 40px; border-radius: 11px; }
+  .menu-btn svg { width: 21px; height: 21px; }
+  .hdr-tools { gap: 4px; }
+  .icon-btn { width: 33px; height: 33px; border-radius: 8px; }
+  .icon-btn svg { width: 16px; height: 16px; }
+}
+
+@media (max-width: 360px) {
+  .hdr-in { padding: 9px 9px 8px; gap: 6px; }
+  .brand { gap: 7px; }
+  .brand-mark { width: 34px; height: 34px; }
+  .brand-mark svg { width: 21px; height: 21px; }
+  .brand-name { font-size: 19px; letter-spacing: -.045em; }
+  .menu-btn { width: 38px; height: 38px; }
+  .icon-btn { width: 31px; height: 31px; }
+  .hdr-tools { gap: 3px; }
+}
+
+@media (max-width: 340px) {
+  .hdr-in { padding: 8px 8px 7px; gap: 5px; }
+  .brand { gap: 6px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+  .brand-mark svg { width: 19px; height: 19px; }
+  .brand-name { font-size: 17px; letter-spacing: -.04em; }
+  .brand-sub { font-size: 9.5px; }
+  .menu-btn { width: 34px; height: 34px; border-radius: 9px; }
+  .menu-btn svg { width: 19px; height: 19px; }
+  .icon-btn { width: 28px; height: 28px; border-radius: 7px; }
+  .icon-btn svg { width: 14px; height: 14px; }
+  .hdr-tools { gap: 2px; }
+}

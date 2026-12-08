@@ -11,7 +11,7 @@
    2) 미리보기 모드 (기본값)
       DONJUL_API 가 없으면 내장 예시 데이터로 화면 전체를 동작시킵니다.
       실제 시세가 아니며, 화면 위에 '미리보기 모드' 띠가 항상 떠 있습니다.
-      ?full=1  → 선착순 마감 화면(기본 330명)을 미리 보는 스위치
+      ?full=1  → 선착순 마감 화면(기본 50명)을 미리 보는 스위치
       관리자 PIN 은 window.DONJUL_ADMIN_PIN(기본 "100458") 과 같습니다.
 
    ※ 실명·연락처는 어디에도 넣지 않습니다.
@@ -935,10 +935,10 @@
   }
   function quotaState() {
     var q = st('quota', null);
-    if (!q || q.v !== 2) {
-      // v2 = 330명 기준. 예전(100명)에 저장된 값은 한 번 새로 맞춘다.
-      q = { v: 2, enabled: true, max: 330, count: 198,
-            message: '선착순 330명 무료 베타 체험이 마감되었습니다.' };
+    if (!q || q.v !== 3) {
+      // v2 = 현재 상한 기준. 예전 상한으로 저장된 값은 한 번 새로 맞춘다.
+      q = { v: 3, enabled: true, max: 50, count: 37,
+            message: '선착순 50명 무료 베타 체험이 마감되었습니다.' };
       setSt('quota', q);
     }
     return q;
@@ -1014,7 +1014,7 @@
       if (FULL_PREVIEW) {
         return json({ ok: false, allowed: false, quota_exceeded: true, enabled: true,
                       count: sq.max, max: sq.max, remaining: 0,
-                      message: sq.message || '선착순 330명 무료 베타 체험이 마감되었습니다.' });
+                      message: sq.message || '선착순 50명 무료 베타 체험이 마감되었습니다.' });
       }
       var out = quotaOut(sq);
       out.allowed = true;
