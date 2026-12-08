@@ -14,11 +14,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="돈줄스캐너">
 <meta name="format-detection" content="telephone=no">
-<script src="config.js?v=2.0.1"></script>
-<script src="invite-gate.js?v=2.0.1"></script>
+<script src="config.js?v=2.0.2"></script>
+<script src="invite-gate.js?v=2.0.2"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=2.0.1">
-<link rel="stylesheet" href="standalone.css?v=2.0.1">
+<link rel="stylesheet" href="styles.css?v=2.0.2">
+<link rel="stylesheet" href="standalone.css?v=2.0.2">
 </head>
 <body>
 
@@ -136,12 +136,22 @@
         </button>
       </div>
     </div>
-    <div class="tickers" id="tickers">
-      <div class="tk"><span class="tk-name">시세 불러오는 중</span><span class="tk-val skel">0000.00</span></div>
-      <div class="tk"><span class="tk-name">KOSPI</span><span class="tk-val skel">0000.00</span></div>
-      <div class="tk"><span class="tk-name">NASDAQ</span><span class="tk-val skel">0000.00</span></div>
-    </div>
   </header>
+
+  <!-- ═══ 전역 종목 검색 (어느 화면에서든 1순위) ═══ -->
+  <div class="gsearch-wrap">
+    <div class="search-wrap">
+      <div class="search gsearch">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/>
+        </svg>
+        <input id="searchInput" type="search" placeholder="종목명 · 코드(005930) · 미국 티커(NVDA)" autocomplete="off" enterkeyhint="search" aria-label="종목 검색">
+        <button class="btn sm" id="btnSearch">분석</button>
+      </div>
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+    <div class="gsearch-hint">어느 화면에서든 종목을 찾으면 바로 <b>종목 분석</b>으로 넘어갑니다</div>
+  </div>
 
   <main class="main">
 
@@ -238,16 +248,6 @@
         <button data-mkt="KR">🇰🇷 한국주식</button>
         <button data-mkt="US">🇺🇸 미국주식</button>
       </div>
-      <div class="search-wrap">
-        <div class="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/>
-          </svg>
-          <input id="searchInput" type="search" placeholder="종목명 · 코드(005930) · 미국 티커(NVDA)" autocomplete="off" enterkeyhint="search">
-          <button class="chip chip-btn" id="btnSearch">분석</button>
-        </div>
-        <div class="suggest" id="suggest" hidden></div>
-      </div>
       <div class="quick" id="quickChips"></div>
 
       <div id="chartBody" style="margin-top:10px">
@@ -307,6 +307,16 @@
     </section>
 
   </main>
+
+  <!-- ═══ 지수 상황판 (화면 맨 아래) ═══ -->
+  <div class="market-strip">
+    <div class="ms-head"><span>지수 상황판</span><span class="ms-note" id="msNote">–</span></div>
+    <div class="tickers" id="tickers">
+      <div class="tk"><span class="tk-name">시세 불러오는 중</span><span class="tk-val skel">0000.00</span></div>
+      <div class="tk"><span class="tk-name">KOSPI</span><span class="tk-val skel">0000.00</span></div>
+      <div class="tk"><span class="tk-name">NASDAQ</span><span class="tk-val skel">0000.00</span></div>
+    </div>
+  </div>
 
   <footer class="foot">
     <div class="foot-mark">돈줄스캐너 · DonjulScanner</div>
@@ -530,8 +540,8 @@
   </div>
 </div>
 
-<script src="bridge.js?v=2.0.1"></script>
-<script src="app.js?v=2.0.1"></script>
-<script src="pwa-install.js?v=2.0.1" defer></script>
+<script src="bridge.js?v=2.0.2"></script>
+<script src="app.js?v=2.0.2"></script>
+<script src="pwa-install.js?v=2.0.2" defer></script>
 </body>
 </html>

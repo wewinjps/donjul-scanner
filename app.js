@@ -610,6 +610,8 @@
   /* ───────────── market strip ───────────── */
   function renderTickers(m) {
     var el = $('#tickers');
+    var ms = $('#msNote');
+    if (ms) ms.textContent = m && m.asOf ? '기준 ' + String(m.asOf).slice(5, 16) : '–';
     if (!m || !m.indices || !m.indices.length) {
       el.innerHTML = '<div class="tk"><span class="tk-name">시세 지연</span><span class="tk-val flat">잠시 후 재시도</span></div>';
       return;
@@ -813,6 +815,7 @@
     $$('#quickChips .chip-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         S.symbol = b.dataset.sym;
+        if (S.view !== 'chart') showView('chart');
         loadReport(S.symbol);
       });
     });
@@ -847,6 +850,7 @@
         box.hidden = true;
         $('#searchInput').value = '';
         S.symbol = el.dataset.sym;
+        if (S.view !== 'chart') showView('chart');
         loadReport(S.symbol);
       });
     });
@@ -870,6 +874,7 @@
     if (!q) return;
     $('#suggest').hidden = true;
     S.symbol = q;
+    if (S.view !== 'chart') showView('chart');
     loadReport(q);
     si.blur();
   }
