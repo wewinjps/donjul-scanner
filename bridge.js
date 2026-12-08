@@ -40,6 +40,8 @@
     if (FULL_PREVIEW) { el.hidden = true; return; }
     el.hidden = false;
     document.body.classList.add('djs-has-note');
+    var src = document.getElementById('scanSource');
+    if (src) src.textContent = '예시 스캔';
   }
 
   /* ── 백엔드 연결 모드 ────────────────────────────────────── */
@@ -443,7 +445,10 @@
       var m = new RegExp('(?:^|&)' + k + '=([^&]*)').exec(qs);
       return m ? decodeURIComponent(m[1]) : '';
     };
-    var asOf = new Date().toLocaleString('ko-KR', { hour12: false }).replace(/\. /g, '-').replace('.', '');
+    var p2 = function (v) { return (v < 10 ? '0' : '') + v; };
+    var d0 = new Date();
+    var asOf = d0.getFullYear() + '-' + p2(d0.getMonth() + 1) + '-' + p2(d0.getDate()) + ' ' +
+      p2(d0.getHours()) + ':' + p2(d0.getMinutes()) + ':' + p2(d0.getSeconds());
 
     if (path === 'load') {
       return json({
