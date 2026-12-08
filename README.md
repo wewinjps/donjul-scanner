@@ -4,7 +4,7 @@
 피클(Pickle) 앱 안의 미니앱과 **같은 화면·같은 코드**로 동작합니다.
 
 - 주소: https://wewinjps.github.io/donjul-scanner/
-- 버전: v3.2.0
+- 버전: v3.2.1
 - 저장소: https://github.com/wewinjps/donjul-scanner
 
 ## 접속 방법 (2중 잠금)
