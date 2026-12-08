@@ -20,12 +20,83 @@
 </head>
 <body>
 
+<!-- ═══ 스플래시 ═══ -->
+<div class="splash" id="splash">
+  <div class="splash-in">
+    <div class="splash-mark" aria-hidden="true">
+      <svg width="46" height="46" viewBox="0 0 20 20" fill="none">
+        <path d="M2.4 6.6V4a1.6 1.6 0 0 1 1.6-1.6h2.6M13.4 2.4H16A1.6 1.6 0 0 1 17.6 4v2.6M17.6 13.4V16a1.6 1.6 0 0 1-1.6 1.6h-2.6M6.6 17.6H4A1.6 1.6 0 0 1 2.4 16v-2.6"
+          stroke="#f7b32b" stroke-width="1.15" stroke-linecap="round" opacity=".5"/>
+        <path d="M4.4 12.7l3.2-3.8 2.4 2.1 4.5-5.4" stroke="#f7b32b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M11.4 5.3h3.2v3.2" stroke="#f7b32b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="splash-name">돈줄스캐너</div>
+    <div class="splash-sub">돈줄을 먼저 읽는 주식분석기</div>
+    <div class="splash-bar"><i></i></div>
+    <div class="splash-note">실시간 스캔 · 차트 · 기업 재무 · 4대 점수</div>
+  </div>
+</div>
+
+<!-- ═══ 좌측 슬라이드 메뉴 ═══ -->
+<div class="drawer-scrim" id="drawerScrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M2.4 6.6V4a1.6 1.6 0 0 1 1.6-1.6h2.6M13.4 2.4H16A1.6 1.6 0 0 1 17.6 4v2.6M17.6 13.4V16a1.6 1.6 0 0 1-1.6 1.6h-2.6M6.6 17.6H4A1.6 1.6 0 0 1 2.4 16v-2.6"
+            stroke="#f7b32b" stroke-width="1.15" stroke-linecap="round" opacity=".5"/>
+          <path d="M4.4 12.7l3.2-3.8 2.4 2.1 4.5-5.4" stroke="#f7b32b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M11.4 5.3h3.2v3.2" stroke="#f7b32b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="brand-tx">
+        <div class="brand-name">돈줄스캐너</div>
+        <div class="brand-sub">돈줄을 먼저 읽는 주식분석기</div>
+      </div>
+    </div>
+    <button class="drawer-x" id="drawerClose" aria-label="메뉴 닫기">×</button>
+  </div>
+  <nav class="drawer-nav" id="drawerNav">
+    <button data-v="scan" class="on">
+      <span class="dn-ico">📡</span>
+      <span class="dn-tx"><b>실시간 스캔</b><small>모멘텀 · 🟣 급등 가능성</small></span>
+    </button>
+    <button data-v="news">
+      <span class="dn-ico">📰</span>
+      <span class="dn-tx"><b>실시간 이슈</b><small>뉴스 · 영향 종목</small></span>
+    </button>
+    <button data-v="chart">
+      <span class="dn-ico">📈</span>
+      <span class="dn-tx"><b>종목 분석</b><small>차트 · 재무 · 물타기</small></span>
+    </button>
+    <button data-v="strategy">
+      <span class="dn-ico">🤖</span>
+      <span class="dn-tx"><b>AI 대응전략</b><small>기준선 · 시나리오</small></span>
+    </button>
+    <button data-v="help">
+      <span class="dn-ico">💬</span>
+      <span class="dn-tx"><b>돈줄 도우미</b><small>용어 · 지표 · 사용법</small></span>
+    </button>
+  </nav>
+  <div class="drawer-foot">
+    <div class="xs dim">결제·구독·광고 없는 0원 앱</div>
+    <div class="xs dim">본 화면은 참고용 정보이며 투자 권유가 아닙니다</div>
+  </div>
+</aside>
+
 <div class="loading-bar" id="loadingBar" hidden></div>
 
 <div class="app">
 
   <header class="hdr">
     <div class="hdr-in">
+      <button class="menu-btn" id="btnMenu" aria-label="메뉴 열기" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+      </button>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -74,7 +145,14 @@
 
     <!-- ═══ 1. SCAN ═══ -->
     <section class="view on" id="v-scan">
+      <div class="mkt-seg" id="scanSeg" role="tablist" aria-label="시장 선택">
+        <button class="on" data-mkt="all">전체</button>
+        <button data-mkt="KR">🇰🇷 한국주식</button>
+        <button data-mkt="US">🇺🇸 미국주식</button>
+      </div>
+
       <div class="scan-stats" id="scanStats">
+        <div class="stat surge"><div class="stat-k">🟣 급등 가능성 포착</div><div class="stat-v skel">00</div></div>
         <div class="stat up"><div class="stat-k">상승 모멘텀 후보</div><div class="stat-v skel">00</div></div>
         <div class="stat watch"><div class="stat-k">중립·관망</div><div class="stat-v skel">00</div></div>
         <div class="stat down"><div class="stat-k">하락·과열 주의</div><div class="stat-v skel">00</div></div>
@@ -88,6 +166,16 @@
         </div>
         <ul class="bullets" id="scanBullets"><li class="skel">시장 데이터를 불러오는 중입니다</li></ul>
       </div>
+
+      <div class="sec-head">
+        <span class="sec-idx">00</span><span class="sec-title">🟣 실시간 급등 가능성</span>
+        <span class="sec-note" id="surgeNote">SURGE</span>
+      </div>
+      <div class="panel panel-pad surge-brief" id="surgeBrief">
+        <div class="sm muted" id="surgeBriefTx">거래량 급증·단기 이평선 돌파·당일 탄력·수급 순유입이 겹친 종목을 0~100점으로 계산합니다.</div>
+        <div class="surge-chips" id="surgeChips"></div>
+      </div>
+      <div class="scan-list" id="listSurge" style="margin-top:8px"></div>
 
       <div class="sec-head">
         <span class="sec-idx">01</span><span class="sec-title">상승 모멘텀 후보</span>
@@ -119,10 +207,13 @@
         <span class="sec-idx">01</span><span class="sec-title">실시간 이슈 체크</span>
         <span class="sec-note" id="newsAsOf">–</span>
       </div>
+      <div class="mkt-seg" id="newsSeg" role="tablist" aria-label="시장 선택">
+        <button class="on" data-mkt="all">전체</button>
+        <button data-mkt="KR">🇰🇷 한국주식</button>
+        <button data-mkt="US">🇺🇸 미국주식</button>
+      </div>
       <div class="filters" id="newsFilters">
         <button class="chip chip-btn on" data-f="all">전체</button>
-        <button class="chip chip-btn" data-f="kr">한국</button>
-        <button class="chip chip-btn" data-f="us">미국</button>
         <button class="chip chip-btn" data-f="반도체">반도체</button>
         <button class="chip chip-btn" data-f="AI">AI</button>
         <button class="chip chip-btn" data-f="금리·연준">금리·연준</button>
@@ -140,6 +231,11 @@
 
     <!-- ═══ 3. CHART / ANALYZE ═══ -->
     <section class="view" id="v-chart">
+      <div class="mkt-seg" id="chartSeg" role="tablist" aria-label="시장 선택">
+        <button class="on" data-mkt="all">전체</button>
+        <button data-mkt="KR">🇰🇷 한국주식</button>
+        <button data-mkt="US">🇺🇸 미국주식</button>
+      </div>
       <div class="search-wrap">
         <div class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -217,33 +313,7 @@
     <div class="foot-warn">본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.</div>
   </footer>
 
-  <nav class="tabs" id="tabs" role="tablist">
-    <button class="tab on" data-v="scan" role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 17l4.5-5 3.5 3 4-6L21 15"/><path d="M3 21h18"/><path d="M3 3v18"/>
-      </svg><span>스캔</span>
-    </button>
-    <button class="tab" data-v="news" role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 9h4v8a2 2 0 0 1-2 2h-2"/><path d="M6.5 9h7M6.5 12.5h7M6.5 16h4"/>
-      </svg><span>이슈</span>
-    </button>
-    <button class="tab" data-v="chart" role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-        <path d="M7 4v3M7 15v5M17 4v6M17 18v2"/><rect x="5" y="7" width="4" height="8" rx="1"/><rect x="15" y="10" width="4" height="8" rx="1"/>
-      </svg><span>분석</span>
-    </button>
-    <button class="tab" data-v="strategy" role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
-      </svg><span>전략</span>
-    </button>
-    <button class="tab" data-v="help" role="tab">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12a8 8 0 1 1-3.1-6.3"/><path d="M8.5 9.5a3.5 3.5 0 1 1 5 3.2c-.9.5-1.5 1.2-1.5 2.3"/><circle cx="12" cy="18" r=".8" fill="currentColor" stroke="none"/>
-      </svg><span>도우미</span>
-    </button>
-  </nav>
+
 
 </div>
 
