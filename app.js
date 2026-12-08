@@ -835,12 +835,7 @@
     if (!lines.length) lines.push('현재 뚜렷한 상승·하락 신호가 적은 구간입니다. 관망 비중을 높이세요.');
     $('#scanBullets').innerHTML = lines.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
 
-    $('#listUp').innerHTML = up.length ? up.map(function (x, i) { return scanCard(x, i + 1); }).join('') :
-      '<div class="panel panel-pad muted sm">현재 기준을 넘는 상승 모멘텀 후보가 없습니다.</div>';
-    $('#listRisk').innerHTML = risk.length ? risk.map(function (x) { return scanCard(x, 0); }).join('') :
-      '<div class="panel panel-pad muted sm">하락·과열 주의 종목이 없습니다.</div>';
-    $('#listWatch').innerHTML = watch.length ? watch.map(function (x) { return scanCard(x, 0); }).join('') :
-      '<div class="panel panel-pad muted sm">중립 구간 종목이 없습니다.</div>';
+    if (S.rank) renderRank();
 
     bindCards($('#v-scan'));
   }
@@ -884,7 +879,7 @@
         '" data-sym="' + esc(it.symbol) + '">' +
         '<span class="rk-no">' + it.rank + '</span>' +
         '<span class="rk-main"><span class="rk-name">' + esc(it.name) + '<em>' + esc(it.code || '') + '</em></span>' +
-          '<span class="rk-badges">' + (badges || '<span>수급·모멘텀 ' + numTx(it.score, 0) + '점</span>') + '</span></span>' +
+          '<span class="rk-badges">' + (badges || '<span>⚡ AI 점수 ' + numTx(it.score, 0) + '</span>') + '</span></span>' +
         '<span class="rk-right"><span class="rk-px">' + priceTx(it.price, it.market) + '</span>' +
           '<span class="rk-chg ' + c + '">' + pctTx(it.changePct) + '</span></span>' +
         '<span class="rk-sig">' + sig + '</span>' +

@@ -911,7 +911,7 @@
         (flowPts > 0.72 ? 26 : flowPts > 0.52 ? 14 : 0) + rnd() * 12));
       return {
         symbol: market === 'KR' ? String(100000 + Math.floor(rnd() * 899999)) : nm,
-        code: market === 'KR' ? String(100000 + Math.floor(rnd() * 899999)) : nm,
+        code: market === 'KR' ? String(100000 + Math.floor(rnd() * 899999)) : '',
         name: nm, market: market, price: price, changePct: chg,
         score: score, surge: score, surgeOn: score >= 70,
         signal: score >= 70 ? 'surge' : (chg > 0 ? 'up' : 'risk'),
