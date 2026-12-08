@@ -27,7 +27,9 @@ HEAD_EXTRA = """<link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="돈줄스캐너">
-<meta name="format-detection" content="telephone=no">"""
+<meta name="format-detection" content="telephone=no">
+<script src="config.js"></script>
+<script src="invite-gate.js"></script>"""
 
 
 def md5(p):
@@ -53,7 +55,7 @@ def build_source():
     tag = '<script src="app.js"></script>'
     if tag not in page:
         raise SystemExit("index.html 에서 app.js 태그를 찾지 못했습니다")
-    page = page.replace(tag, '<script src="config.js"></script>\n<script src="bridge.js"></script>\n' + tag +
+    page = page.replace(tag, '<script src="bridge.js"></script>\n' + tag +
                         '\n<script src="pwa-install.js" defer></script>')
     return page
 
@@ -87,7 +89,7 @@ def main():
         print("copy  %-12s %s" % (name, "갱신" if name in drift else "그대로"))
     print("build %-12s %s" % ("index.html", "갱신" if page_changed else "그대로"))
 
-    need = ["manifest.json", "sw.js", "bridge.js", "pwa-install.js", "standalone.css",
+    need = ["manifest.json", "sw.js", "bridge.js", "invite-gate.js", "pwa-install.js", "standalone.css",
             "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png",
             "icons/apple-touch-icon-180.png"]
     missing = [n for n in need if not os.path.exists(os.path.join(HERE, n))]

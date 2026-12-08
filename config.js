@@ -12,3 +12,12 @@ window.DONJUL_API = "";
 
 /* 관리자 PIN — 피클 미니앱의 관리자 PIN 과 같게 둡니다(실제 검증은 서버가 합니다). */
 window.DONJUL_ADMIN_PIN = "100458";
+
+
+/* ── 카톡 전용 초대 게이트 ────────────────────────────────
+   ON=true 이면 ?invite=<코드> 없이 들어온 사람은 차단 화면만 본다.
+   관리자 PIN(100458)으로는 언제든 들어올 수 있다.
+   코드를 바꾸려면 아래 값을 바꿔 다시 배포한다(이미 뿌린 링크가 즉시 무효). */
+window.DONJUL_INVITE = "donjul-vip-2026";
+window.DONJUL_INVITE_ON = true;
+window.DONJUL_SITE = "https://wewinjps.github.io/donjul-scanner/";

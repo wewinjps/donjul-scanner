@@ -10,6 +10,7 @@ var SHELL = [
   './config.js',
   './app.js',
   './bridge.js',
+  './invite-gate.js',
   './pwa-install.js',
   './manifest.json',
   './icons/icon-192.png',

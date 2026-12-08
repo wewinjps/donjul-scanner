@@ -21,7 +21,7 @@
     market: null,
     news: null,
     newsFilter: 'all',
-    market: localStorage.getItem('cs.mkt') || 'all',
+    mktFilter: localStorage.getItem('cs.mkt') || 'all',
     range: Number(localStorage.getItem('cs.range')) || 66,
     showBB: localStorage.getItem('cs.showBB') === '1',
     showMA: localStorage.getItem('cs.showMA') !== '0',
@@ -40,7 +40,7 @@
     });
   }
   function dirCls(v) { return v == null ? 'flat' : (v > 0 ? 'up' : (v < 0 ? 'down' : 'flat')); }
-  function mktOk(m) { return S.market === 'all' || !m || m === S.market; }
+  function mktOk(m) { return S.mktFilter === 'all' || !m || m === S.mktFilter; }
   function surgeBadge(it) {
     if (it == null) return '';
     if (it.surgeOn) return '<span class="badge-surge">🟣 급등 ' + numTx(it.surge, 0) + '</span>';
@@ -49,7 +49,7 @@
   }
   function syncSegs() {
     $$('.mkt-seg').forEach(function (seg) {
-      $$('button', seg).forEach(function (b) { b.classList.toggle('on', b.dataset.mkt === S.market); });
+      $$('button', seg).forEach(function (b) { b.classList.toggle('on', b.dataset.mkt === S.mktFilter); });
     });
   }
   function bindSegs() {
@@ -57,8 +57,8 @@
       seg.addEventListener('click', function (e) {
         var b = e.target.closest('[data-mkt]');
         if (!b) return;
-        S.market = b.dataset.mkt;
-        localStorage.setItem('cs.mkt', S.market);
+        S.mktFilter = b.dataset.mkt;
+        localStorage.setItem('cs.mkt', S.mktFilter);
         syncSegs();
         if (S.scan) renderScan(S.scan);
         if (S.news) renderNews();
@@ -629,7 +629,7 @@
       '<div class="stat down"><div class="stat-k">하락·과열 주의</div><div class="stat-v">' + risk.length + '<small>종목</small></div></div>';
 
     $('#scanAsOf').textContent = (d.asOf ? '기준 ' + d.asOf : '') +
-      (S.market === 'all' ? '' : ' · ' + (S.market === 'KR' ? '한국' : '미국') + '만');
+      (S.mktFilter === 'all' ? '' : ' · ' + (S.mktFilter === 'KR' ? '한국' : '미국') + '만');
 
     // 🟣 급등 가능성 섹션
     $('#surgeNote').textContent = surgeOn.length ? surgeOn.length + '종목 포착' : '포착 없음';
@@ -691,8 +691,8 @@
     if (!d) return;
     var f = S.newsFilter;
     var items = (d.items || []).filter(function (n) {
-      if (S.market !== 'all') {
-        var hitM = (n.affects || []).some(function (a) { return a.market === S.market; });
+      if (S.mktFilter !== 'all') {
+        var hitM = (n.affects || []).some(function (a) { return a.market === S.mktFilter; });
         if (!hitM) return false;
       }
       if (f === 'all') return true;
@@ -2153,6 +2153,87 @@
     out.innerHTML = '<div class="err sm">' + esc(msg) + '</div>';
   }
 
+  /* ───────────── 관리자: 카톡 전용 초대 링크 ───────────── */
+  var InviteAdmin = (function () {
+    function api() { return window.DJS_INVITE || null; }
+    function note(t, k) {
+      var el = $('#inviteOut');
+      if (!el) return;
+      el.textContent = t || '';
+      el.hidden = !t;
+      el.className = 'form-note' + (k ? ' ' + k : '');
+    }
+    function refresh() {
+      var box = $('#inviteUrlBox'), tg = $('#inviteToggle'), code = $('#inviteCode');
+      var a = api();
+      if (!box) return;
+      if (!a) {
+        box.textContent = '피클 앱 안에서는 초대 링크가 필요하지 않습니다. (독립 웹에서만 적용)';
+        if (tg) tg.style.display = 'none';
+        return;
+      }
+      if (tg) tg.style.display = '';
+      box.textContent = a.url();
+      if (tg) tg.textContent = a.isOn() ? '초대 끄기' : '초대 켜기';
+      if (code && document.activeElement !== code) code.value = a.token();
+    }
+    function copy() {
+      var a = api();
+      if (!a) { note('피클 앱 안에서는 복사할 초대 링크가 없습니다.', 'bad'); return; }
+      var txt = a.url();
+      function done() { note('초대 링크를 복사했습니다. 카톡방에 그대로 붙여넣으면 됩니다.', 'good'); toast('초대 링크 복사 완료'); }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) done();
+        else note('복사가 막혔습니다. 위 링크를 길게 눌러 직접 복사해 주세요.', 'bad');
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done).catch(fallback);
+      } else fallback();
+    }
+    function toggle() {
+      var a = api();
+      if (!a) return;
+      a.setOn(!a.isOn());
+      refresh();
+      note(a.isOn() ? '초대 링크를 켰습니다. 링크를 가진 사람만 들어올 수 있습니다.' : '초대 링크를 잠시 껐습니다. 지금은 누구나 주소로 들어올 수 있습니다.',
+           a.isOn() ? 'good' : 'bad');
+    }
+    function save() {
+      var a = api();
+      var code = $('#inviteCode');
+      if (!a) return;
+      var v = String((code && code.value) || '').trim();
+      if (v.length < 4) { note('새 초대 코드는 4자 이상으로 정해 주세요.', 'bad'); return; }
+      a.setToken(v);
+      a.setOn(true);
+      refresh();
+      note('초대 코드를 바꿨습니다. 이 브라우저에서는 기존 링크가 곧바로 무효가 됩니다. ' +
+           '모든 사람에게 적용하려면 배포된 config.js 의 DONJUL_INVITE 값도 같은 코드로 바꾸면 됩니다.', 'good');
+    }
+    function mount() {
+      var b;
+      if ((b = $('#inviteCopy'))) b.addEventListener('click', copy);
+      if ((b = $('#inviteToggle'))) b.addEventListener('click', toggle);
+      if ((b = $('#inviteSave'))) b.addEventListener('click', save);
+      if ((b = $('#inviteCode'))) b.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); save(); }
+      });
+      if ((b = $('#btnLock'))) b.addEventListener('click', function () { setTimeout(refresh, 40); });
+      window.addEventListener('djs-invite-passed', refresh);
+      refresh();
+    }
+    return { mount: mount, refresh: refresh };
+  })();
+
   /* ── AI 호출 (키 없으면 즉시 규칙 기반 · 항상 무언가 나온다) ── */
   var AI_WAIT = '⏳ 지표를 정리해 문장을 만드는 중입니다. 최대 10초…';
 
@@ -2429,6 +2510,7 @@
     $('#chatLog') && renderChat();
     if (BOOT.app && BOOT.app.name) document.title = BOOT.app.name;
     buildQuick();
+    bindSegs();
     if (S.universe.length) { renderSuggest(''); $('#suggest').hidden = true; }
     busy(true);
     Promise.all([loadMarket(), loadScan(), loadNews()]).then(function () {
@@ -2440,6 +2522,7 @@
   LockUI.mount();
   QuotaUI.mount();
   Drawer.mount();
+  InviteAdmin.mount();
 
   /* 스플래시 — 약 2초 뒤 부드럽게 사라짐 */
   (function splash() {

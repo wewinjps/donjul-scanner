@@ -14,6 +14,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="돈줄스캐너">
 <meta name="format-detection" content="telephone=no">
+<script src="config.js"></script>
+<script src="invite-gate.js"></script>
 <title>돈줄스캐너</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="standalone.css">
@@ -455,6 +457,22 @@
     </div>
     <button class="btn ghost" id="adminChangePin" style="width:100%;margin-top:8px">PIN 변경</button>
 
+    <div class="admin-sep"><span>카톡 전용 초대 링크</span></div>
+    <div class="xs dim" style="line-height:1.7;margin-bottom:8px">
+      이 링크를 가진 사람만 앱을 열 수 있습니다. 코드를 바꾸면 <b>기존 링크는 무효</b>가 됩니다.
+      (초대 설정은 이 브라우저 기준이며, 모든 사람에게 적용하려면 배포된 코드도 같게 바꾸면 됩니다.)
+    </div>
+    <div class="input" id="inviteUrlBox" style="font-size:11px;line-height:1.6;word-break:break-all;user-select:all;padding:9px 10px">–</div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <button class="btn grow" id="inviteCopy">링크 복사</button>
+      <button class="btn ghost grow" id="inviteToggle">초대 끄기</button>
+    </div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <input class="input" id="inviteCode" placeholder="새 초대 코드 (4자 이상)" autocomplete="off" spellcheck="false">
+      <button class="btn ghost admin-inline-btn" id="inviteSave">코드 교체</button>
+    </div>
+    <div class="form-note" id="inviteOut" hidden></div>
+
     <div class="form-note" id="adminOut" hidden></div>
     <div class="xs dim" style="margin-top:10px;line-height:1.7">
       잠그면 이 화면을 포함한 앱 전체가 잠금 화면으로 바뀝니다. 해제는 잠금 화면의 <b>관리자 잠금 해제</b>에서 PIN으로 할 수 있습니다.
@@ -462,7 +480,6 @@
   </div>
 </div>
 
-<script src="config.js"></script>
 <script src="bridge.js"></script>
 <script src="app.js"></script>
 <script src="pwa-install.js" defer></script>
