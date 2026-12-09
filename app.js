@@ -4225,20 +4225,26 @@
         }).catch(function () { bad("net"); });
         return;
       }
-      fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: q }] }],
-          systemInstruction: { parts: [{ text: SYS }] },
-          generationConfig: { temperature: 0.6, maxOutputTokens: 1200 }
-        })
-      }).then(function (r) { return r.json(); }).then(function (d) {
-        var t = "";
-        try { (d.candidates[0].content.parts || []).forEach(function (p) { t += p.text || ""; }); } catch (e) {}
-        if (t) { ok(t, "Gemini"); return; }
-        var e = d && d.error && (d.error.message || d.error);
-        bad(e ? String(e).slice(0, 120) : "call");
-      }).catch(function () { bad("net"); });
+      /* 무료 등급 모델명이 자주 바뀐다 — 최신 flash-lite 부터, 없으면 다음 모델로 */
+      var GM = ["gemini-flash-lite-latest", "gemini-2.5-flash"];
+      (function gem(i) {
+        fetch("https://generativelanguage.googleapis.com/v1beta/models/" + GM[i] + ":generateContent?key=" + encodeURIComponent(key), {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: q }] }],
+            systemInstruction: { parts: [{ text: SYS }] },
+            generationConfig: { temperature: 0.6, maxOutputTokens: 1200 }
+          })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          var t = "";
+          try { (d.candidates[0].content.parts || []).forEach(function (p) { t += p.text || ""; }); } catch (e) {}
+          if (t) { ok(t, "Gemini"); return; }
+          var e = d && d.error && (d.error.message || d.error);
+          var msg = e ? String(e) : "call";
+          if (i + 1 < GM.length && /no longer available|not found|NOT_FOUND|404/i.test(msg)) { gem(i + 1); return; }
+          bad(msg.slice(0, 120));
+        }).catch(function () { bad("net"); });
+      })(0);
     }
 
     function failHTML(why) {
