@@ -4519,19 +4519,33 @@
       + "#v-help.ccs-gm #helpTabs,#v-help.ccs-gm #hpDiag,#v-help.ccs-gm #hpChat,"
       + "#v-help.ccs-gm #helpFaqHead,#v-help.ccs-gm #faqList,#v-help.ccs-gm #helpVoice{display:none!important}",
     scrub: function (t) {
+      /* 투자권유·지시 표현 차단(2차 안전망). 서버(돈줄스캐너)가 먼저 걸러 주고, 여기서 한 번 더 확인한다.
+         문장이 깨지지 않도록 어미를 살린 채 바꾼다. */
       var BAD2 = [
-        [/매수하세요|매수를 권|사세요|지금 사|사라\b/g, "지켜보는 편이 낫습니다"],
-        [/매도하세요|매도를 권|파세요|팔아라|지금 팔/g, "정리 구간을 살피는 편이 낫습니다"],
+        [/매수하세요|매수하십시오/g, "지켜보는 편이 낫습니다"],
+        [/매도하세요|매도하십시오/g, "정리 구간을 살피는 편이 낫습니다"],
+        [/지금\s*사(?=[는도야려고면시겠아요\s.,!?])/g, "지금 지켜보"],
+        [/지금\s*팔(?=[는도야려고면시겠아요\s.,!?])/g, "지금 살피"],
+        [/사세요/g, "지켜보세요"], [/파세요/g, "살피세요"],
         [/수익 보장됩니다|원금 보장됩니다/g, "이익을 약속할 수 없습니다"],
         [/수익 보장|원금 보장/g, "이익을 약속할 수 없음"],
+        [/목표가/g, "참고 기준선"],
         [/매수/g, "빨강 구간"], [/매도/g, "파랑 구간"],
-        [/목표가/g, "참고 기준선"], [/추천합니다|추천드립니다/g, "지켜보는 편입니다"],
-        [/폭등 확정|급등 확정/g, "변동성 확대 가능"]
+        [/추천합니다|추천드립니다|추천해\s*드립니다/g, "해석됩니다"],
+        [/폭등 확정|급등 확정/g, "변동성 확대 가능"],
+        [/손절/g, "하단 구간 이탈"], [/익절/g, "상단 구간 도달"],
+        [/리딩/g, "해석"]
       ];
       var out = String(t == null ? "" : t);
       BAD2.forEach(function (p) { out = out.replace(p[0], p[1]); });
       return out;
     },
+    endpoint: function () {
+      var base = String(window.DONJUL_API || "").replace(/\/+$/, "");
+      return base ? base + "/api/ai" : "api/ai";
+    },
+    getKey: function () { return (typeof getKey === "function") ? getKey() : ""; },
+    getProvider: function () { try { return S.provider; } catch (e) { return "gemini"; } }
     endpoint: function () {
       var base = String(window.DONJUL_API || "").replace(/\/+$/, "");
       return base ? base + "/api/ai" : "api/ai";
