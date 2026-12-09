@@ -5,13 +5,23 @@
 <title>키보드 레이아웃 점검</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<!-- 임시 점검 페이지: 카카오톡 UA를 흉내 내 2단계(방 비밀번호) 화면만 띄워 레이아웃을 잰다.
-     앱 본체·데이터는 전혀 불러오지 않는다. 점검이 끝나면 이 파일은 삭제한다. -->
+<!-- 임시 점검 페이지: 카카오톡 UA + 키보드가 올라온 상태(보이는 높이 420px)를 흉내 내
+     2단계(방 비밀번호) 화면의 위치를 잰다. 앱 본체·데이터는 전혀 불러오지 않는다.
+     점검이 끝나면 이 파일은 삭제한다. -->
 <script>
 Object.defineProperty(navigator, 'userAgent', {
   configurable: true,
   get: function () { return 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 KAKAOTALK/25.1.0'; }
 });
+(function () {
+  var vv = window.visualViewport;
+  if (!vv) return;
+  var SIM = 420;   // 키보드가 올라온 뒤 남는 보이는 높이
+  try {
+    Object.defineProperty(vv, 'height', { configurable: true, get: function () { return SIM; } });
+    Object.defineProperty(vv, 'offsetTop', { configurable: true, get: function () { return 0; } });
+  } catch (e) {}
+})();
 </script>
 </head>
 <body>
