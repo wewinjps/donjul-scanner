@@ -150,7 +150,7 @@
        맨 아래(.dg-foot)에 붙은 비밀번호 입력칸·입장 버튼이 키보드 뒤로 숨는다.
        visualViewport 높이·오프셋에 맞춰 상자 크기를 줄이고(스크롤 허용), 키보드가 올라오면
        상단 큰 로고·설명을 접어 입력칸과 버튼을 항상 보이는 영역 안에 둔다. */
-    + 'html.djs-locked .djs-gate{top:var(--djs-vtop,0px)!important;bottom:auto!important;'
+    + 'html.djs-locked .djs-gate{top:var(--djs-vtop,0px)!important;bottom:auto!important;box-sizing:border-box!important;'
     + 'height:var(--djs-vh,100%)!important;overflow-y:auto;overflow-x:hidden;'
     + '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}'
     + 'html.djs-locked .djs-gate::-webkit-scrollbar{width:0;height:0}'
