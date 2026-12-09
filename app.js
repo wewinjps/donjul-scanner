@@ -3224,6 +3224,19 @@
     };
   }
 
+  /* 연간 재무에서 최근 확정 실적 한 줄(재무 체력) */
+  function dgFin(r) {
+    var fin = ((r.financials || {}).annual) || {};
+    var ps = (fin.periods || []).filter(function (p) { return !p.consensus; });
+    var rows = fin.rows || {};
+    if (!ps.length || !rows) return null;
+    var k = ps[ps.length - 1].key;
+    function g(n) { return (rows[n] || {})[k]; }
+    if (['매출액', '영업이익', '영업이익률', 'ROE', '부채비율'].every(function (n) { return g(n) == null; })) return null;
+    return { unit: fin.unit, period: ps[ps.length - 1].title, revenue: g('매출액'), operating: g('영업이익'),
+             net: g('당기순이익'), opm: g('영업이익률'), roe: g('ROE'), debt: g('부채비율') };
+  }
+
   /* 분석 응답(api/analyze) → 진단 화면이 쓰는 묶음(서버 /api/diagnose 와 같은 키) */
   function dgBundle(r, avg, qty) {
     var ind = r.ind || {}, dg = r.diag || {}, comp = r.company || {};
@@ -3234,6 +3247,7 @@
       position: dgPos(r, avg, qty),
       whale: r.whaleAvgPrice || null,
       fund: (r.fund || []).slice(0, 8),
+      fin: dgFin(r),
       ind: { rsi: ind.rsi, ma5: ind.ma5, ma20: ind.ma20, ma60: ind.ma60, deviation: ind.deviation,
              volumeRatio: ind.volumeRatio, macdHist: ind.macdHist, bbUp: ind.bbUp, bbLo: ind.bbLo,
              atr: ind.atr, high52: ind.high52, low52: ind.low52, maAlign: ind.maAlign },
@@ -3310,6 +3324,15 @@
     if (ov) L.push('· 회사 개요: ' + (ov.length > 230 ? ov.slice(0, 230) + '…' : ov));
     if (val.reasons && val.reasons.length) {
       L.push('· 밸류 근거: ' + val.reasons.slice(0, 3).join(' / '));
+    }
+    if (b.fin) {
+      var fb = b.fin, fbits = [];
+      if (fb.revenue != null) fbits.push('매출 ' + Math.round(fb.revenue).toLocaleString('ko-KR'));
+      if (fb.operating != null) fbits.push('영업이익 ' + Math.round(fb.operating).toLocaleString('ko-KR'));
+      if (fb.opm != null) fbits.push('영업이익률 ' + Number(fb.opm).toFixed(1) + '%');
+      if (fb.roe != null) fbits.push('ROE ' + Number(fb.roe).toFixed(1) + '%');
+      if (fb.debt != null) fbits.push('부채비율 ' + Number(fb.debt).toFixed(1) + '%');
+      if (fbits.length) L.push('· 재무(연간 ' + (fb.period || '-') + ', 단위 ' + (fb.unit || '-') + ') — ' + fbits.join(', '));
     }
     if (news.length) {
       L.push('· 최근 이슈: ' + news.slice(0, 3).map(function (n) { return String(n.title || '').slice(0, 70); }).join(' · '));
@@ -3642,6 +3665,18 @@
         '<div class="dg-cards">' + val.metrics.slice(0, 6).map(function (m) {
           return dgCell(m.k, esc(m.v), m.grade || '', '');
         }).join('') + '</div></div>');
+    }
+    if (b.fin) {
+      var fb2 = b.fin, fcs = [];
+      if (fb2.revenue != null) fcs.push(dgCell('매출(연간)', Math.round(fb2.revenue).toLocaleString('ko-KR'), fb2.unit || '', ''));
+      if (fb2.operating != null) fcs.push(dgCell('영업이익', Math.round(fb2.operating).toLocaleString('ko-KR'), fb2.unit || '', ''));
+      if (fb2.opm != null) fcs.push(dgCell('영업이익률', numTx(fb2.opm, 1) + '%', '본업 수익성', ''));
+      if (fb2.roe != null) fcs.push(dgCell('ROE', numTx(fb2.roe, 1) + '%', '자기자본 수익성', ''));
+      if (fb2.debt != null) fcs.push(dgCell('부채비율', numTx(fb2.debt, 1) + '%', '재무 건전성', ''));
+      if (fcs.length) {
+        H.push('<div class="panel panel-pad" style="margin-top:8px"><div class="xs dim" style="margin-bottom:6px">재무 체력 · 연간 ' +
+          esc(fb2.period || '-') + ' · 단위 ' + esc(fb2.unit || '-') + '</div><div class="dg-cards">' + fcs.join('') + '</div></div>');
+      }
     }
     var ov = String(comp.overview || '').replace(/\s+/g, ' ').trim();
     if (ov) {
