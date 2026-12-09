@@ -4546,12 +4546,6 @@
     },
     getKey: function () { return (typeof getKey === "function") ? getKey() : ""; },
     getProvider: function () { try { return S.provider; } catch (e) { return "gemini"; } }
-    endpoint: function () {
-      var base = String(window.DONJUL_API || "").replace(/\/+$/, "");
-      return base ? base + "/api/ai" : "api/ai";
-    },
-    getKey: function () { return (typeof getKey === "function") ? getKey() : ""; },
-    getProvider: function () { try { return S.provider; } catch (e) { return "gemini"; } }
   });
 
   $('#btnSend').addEventListener('click', function () { var i = $('#chatInput'); ask(i.value); i.value = ''; });
