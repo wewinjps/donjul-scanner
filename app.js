@@ -3838,45 +3838,238 @@
   /* ───────────── chat ───────────── */
   var QUICK_Q = ['RSI가 뭐예요?', '지금 종목 어때?', '하단 방어선은 어떻게 정해?', '수급은 어떻게 봐?', '앱 사용법 알려줘'];
 
+/* ───────── CCSUX v1 · 캡틴 AI 고객센터 채팅 UX ─────────
+   ① 점 깜빡임 + 진행률(%) 로딩  ② 주루룩 타이핑 출력  ③ 답변 첫 줄부터 읽는 스크롤 */
+  var CCSUX = (function () {
+    var CSS = [
+      ".ccs-thk{display:inline-flex;align-items:center;gap:4px;height:14px;vertical-align:-2px}",
+      ".ccs-thk i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.24;animation:ccsThk 1.05s ease-in-out infinite}",
+      ".ccs-thk i:nth-child(2){animation-delay:.16s}",
+      ".ccs-thk i:nth-child(3){animation-delay:.32s}",
+      "@keyframes ccsThk{0%,84%,100%{opacity:.2;transform:scale(.84)}42%{opacity:.95;transform:scale(1.08)}}",
+      ".ccs-pct{margin-left:7px;font-size:11px;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums;opacity:.62}",
+      ".ccs-typing::after{content:\"\";display:inline-block;width:2px;height:.92em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.5;animation:ccsCaret .9s steps(1) infinite}",
+      "@keyframes ccsCaret{0%,49%{opacity:.5}50%,100%{opacity:0}}",
+      "@media(prefers-reduced-motion:reduce){.ccs-thk i{animation:none;opacity:.55}.ccs-typing::after{animation:none}}"
+    ].join("");
+    function inject() {
+      if (document.getElementById("ccsUxCss")) return;
+      var st = document.createElement("style");
+      st.id = "ccsUxCss"; st.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    function calm() { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } }
+    function raf(fn) { if (window.requestAnimationFrame) window.requestAnimationFrame(fn); else setTimeout(fn, 16); }
+    /* 질문 바로 아래에 답변 첫 줄을 두는 스크롤 (질문은 최대 56px까지만 남긴다).
+       답변이 길어지는 동안에도 그 첫 줄이 같은 자리에 머물도록 따라간다. 사용자가 직접 스크롤하면 손을 뗀다. */
+    function apply(st) {
+      var log = st && st.log;
+      if (!log || st.off) return;
+      try {
+        var max = log.scrollHeight - log.clientHeight;
+        if (max < 0) max = 0;
+        var y = st.y > max ? max : st.y;
+        if (y < 0) y = 0;
+        log.scrollTop = y;
+        st.own = log.scrollTop;
+      } catch (e) {}
+    }
+    function anchorOf(el) {
+      var sc = el;
+      while (sc && sc.nodeType === 1) {
+        if (sc.__ccsAnchor) return sc.__ccsAnchor;
+        sc = sc.parentElement;
+      }
+      return null;
+    }
+    function place(log, node) {
+      if (!log || !node || !log.clientHeight) return;
+      try {
+        var lr = log.getBoundingClientRect(), top = log.scrollTop;
+        var prev = node.previousElementSibling;
+        var target = top + (node.getBoundingClientRect().top - lr.top);
+        if (prev) {
+          var pr = prev.getBoundingClientRect();
+          var keep = Math.min(pr.height, 56);
+          target = top + (pr.bottom - lr.top) - keep;
+        }
+        if (target < 0) target = 0;
+        var st = log.__ccsAnchor;
+        if (!st) { st = log.__ccsAnchor = { bound: false }; }
+        st.log = log; st.y = target; st.off = false; st.own = null;
+        if (!st.bound) {
+          st.bound = true;
+          log.addEventListener("scroll", function () {
+            var s = log.__ccsAnchor;
+            if (!s || s.off) return;
+            if (Math.abs(log.scrollTop - (s.own == null ? log.scrollTop : s.own)) > 2) s.off = true;
+          });
+        }
+        apply(st);
+      } catch (e) {}
+    }
+    function pinBottom(log) {
+      if (!log) return;
+      try {
+        if (log.__ccsAnchor) log.__ccsAnchor.off = true;
+        log.scrollTop = log.scrollHeight;
+      } catch (e) {}
+    }
+    /* 점+% 로딩. stop(콜백)을 부르면 100%까지 채운 뒤 콜백을 실행한다. */
+    function load(bub, minMs) {
+      var t0 = Date.now(), pct = 0, timer = null, stopped = false, pctEl = null;
+      if (bub) {
+        bub.innerHTML = '<span class="ccs-thk" aria-hidden="true"><i></i><i></i><i></i></span><span class="ccs-pct">0%</span>';
+        try { bub.setAttribute("aria-busy", "true"); } catch (e) {}
+        pctEl = bub.querySelector(".ccs-pct");
+      }
+      if (!calm() && bub) {
+        timer = setInterval(function () {
+          pct = pct + Math.max(0.7, (92 - pct) * 0.14);
+          if (pct > 92) pct = 92;
+          if (pctEl) pctEl.textContent = Math.round(pct) + "%";
+        }, 110);
+      } else { pct = 92; if (pctEl) pctEl.textContent = "92%"; }
+      return {
+        stop: function (next) {
+          if (stopped) return;
+          stopped = true;
+          var wait = Math.max(0, (minMs || 420) - (Date.now() - t0));
+          setTimeout(function () {
+            if (timer) clearInterval(timer);
+            if (pctEl) { pctEl.textContent = "100%"; }
+            setTimeout(function () {
+              if (bub) { try { bub.removeAttribute("aria-busy"); } catch (e) {} }
+              if (next) next();
+            }, 130);
+          }, wait);
+        }
+      };
+    }
+    function unitsOf(src) {
+      return String(src == null ? "" : src).match(/<[^>]+>|&[#a-zA-Z0-9]+;|[\s\S]/g) || [];
+    }
+    /* 답변이 적히는 동안 말풍선 폭이 흔들리지 않도록 최종 폭을 미리 재 둔다 */
+    function stabilize(el, content, isText) {
+      try {
+        if (!el || !el.getBoundingClientRect) return;
+        if (isText) el.textContent = content; else el.innerHTML = content;
+        var w = el.getBoundingClientRect().width;
+        var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        var extra = 0;
+        if (cs && cs.boxSizing !== "border-box") {
+          extra = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) +
+                  (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+        }
+        if (isText) el.textContent = ""; else el.innerHTML = "";
+        w = Math.floor(w - extra);
+        if (w > 0) el.style.minWidth = w + "px";
+      } catch (e) {}
+    }
+    function run(el, render, frames, done) {
+      var i = 0, n = frames.length, st = anchorOf(el);
+      function step() {
+        i++;
+        if (i > n) i = n;
+        render(frames.slice(0, i).join(""));
+        if (st) apply(st);
+        if (i < n) raf(step);
+        else { try { el.classList.remove("ccs-typing"); } catch (e) {} if (done) done(); }
+      }
+      raf(step);
+    }
+    /* HTML 답변을 글 적듯 출력 */
+    function typeInto(el, html, done) {
+      if (!el) { if (done) done(); return; }
+      var src = String(html == null ? "" : html);
+      if (calm()) { el.innerHTML = src; if (done) done(); return; }
+      var units = unitsOf(src), chars = 0;
+      for (var k = 0; k < units.length; k++) if (units[k].charAt(0) !== "<") chars++;
+      var target = Math.max(28, Math.min(95, Math.round(chars / 4)));
+      var per = Math.max(1, Math.ceil(units.length / target));
+      var frames = [];
+      for (var j = 0; j < units.length; j += per) frames.push(units.slice(j, j + per).join(""));
+      stabilize(el, src, false);
+      try { el.classList.add("ccs-typing"); } catch (e) {}
+      run(el, function (h) { el.innerHTML = h; }, frames, done);
+    }
+    /* 일반 텍스트 답변(줄바꿈 유지)을 글 적듯 출력 */
+    function typeText(el, text, done) {
+      if (!el) { if (done) done(); return; }
+      var src = String(text == null ? "" : text);
+      if (calm()) { el.textContent = src; if (done) done(); return; }
+      var target = Math.max(28, Math.min(95, Math.round(src.length / 4)));
+      var per = Math.max(1, Math.ceil(src.length / target));
+      var frames = [];
+      for (var j = 0; j < src.length; j += per) frames.push(src.slice(j, j + per));
+      stabilize(el, src, true);
+      try { el.classList.add("ccs-typing"); } catch (e) {}
+      run(el, function (t) { el.textContent = t; }, frames, done);
+    }
+    inject();
+    return { place: place, pinBottom: pinBottom, load: load, typeInto: typeInto, typeText: typeText, follow: function (el) { var st = anchorOf(el); if (st) apply(st); } };
+  })();
+
+  function chatNode(m) {
+    if (m.role === 'sys') { var s = document.createElement('div'); s.className = 'msg sys'; s.textContent = m.text; return s; }
+    var d = document.createElement('div');
+    d.className = 'msg ' + (m.role === 'me' ? 'me' : 'bot');
+    if (m.role !== 'me') { var w = document.createElement('div'); w.className = 'msg-who'; w.textContent = m.who || '돈줄 도우미'; d.appendChild(w); }
+    var body = document.createElement('span'); body.className = 'msg-body'; body.textContent = m.text; d.appendChild(body);
+    return d;
+  }
   function pushChat(role, text, who) {
-    S.chat.push({ role: role, text: text, who: who });
-    renderChat();
+    var m = { role: role, text: text, who: who };
+    S.chat.push(m);
+    var log = $('#chatLog');
+    if (!log) return null;
+    if (S.chat.length === 1) { renderChat(); return log.lastElementChild; }
+    var node = chatNode(m);
+    log.appendChild(node);
+    if (role === 'me') CCSUX.pinBottom(log);
+    return node;
   }
   function renderChat() {
     var log = $('#chatLog');
+    if (!log) return;
     if (!S.chat.length) {
       log.innerHTML = '<div class="msg bot"><div class="msg-who">돈줄 도우미</div>안녕하세요, 돈줄 도우미입니다. ' +
         '차트 용어나 지표 해석, 앱 사용법을 물어보세요. 종목을 분석해 둔 상태라면 그 수치를 근거로 답해 드립니다.</div>';
       return;
     }
-    log.innerHTML = S.chat.map(function (m) {
-      if (m.role === 'sys') return '<div class="msg sys">' + esc(m.text) + '</div>';
-      return '<div class="msg ' + (m.role === 'me' ? 'me' : 'bot') + '">' +
-        (m.role === 'me' ? '' : '<div class="msg-who">' + esc(m.who || '돈줄 도우미') + '</div>') + esc(m.text) + '</div>';
-    }).join('');
-    log.lastElementChild && log.lastElementChild.scrollIntoView({ block: 'nearest' });
+    log.innerHTML = '';
+    S.chat.forEach(function (m) { log.appendChild(chatNode(m)); });
   }
   function ask(text) {
     var q = (text || '').trim();
     if (!q) return;
+    var log = $('#chatLog');
     pushChat('me', q);
-    pushChat('sys', '답변 작성 중…');
+    var row = document.createElement('div'); row.className = 'msg bot';
+    var who = document.createElement('div'); who.className = 'msg-who'; who.textContent = '돈줄 도우미'; row.appendChild(who);
+    var body = document.createElement('span'); body.className = 'msg-body'; row.appendChild(body);
+    if (log) { log.appendChild(row); CCSUX.place(log, row); }
+    var load = CCSUX.load(body);
     var key = getKey();
-    postJSON('api/ai', {
-      mode: 'chat', symbol: (S.report && S.report.symbol) || S.symbol,
-      question: q, provider: S.provider, key: key
-    }).then(function (r) {
-      S.chat.pop();
-      if (r && r.ok) {
-        pushChat('bot', r.text, r.provider === 'rule' ? '돈줄 도우미 · 규칙 기반' : '돈줄 도우미 · ' + r.provider);
-      } else {
-        pushChat('bot', (r && r.error) || '답변을 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      }
-    }).catch(function (e) {
-      S.chat.pop();
-      pushChat('bot', '네트워크 오류: ' + e.message);
-    });
+    postJSON('api/ai', { mode: 'chat', symbol: (S.report && S.report.symbol) || S.symbol, question: q, provider: S.provider, key: key })
+      .then(function (r) {
+        load.stop(function () {
+          var ok = !!(r && r.ok);
+          var label = ok ? (r.provider === 'rule' ? '돈줄 도우미 · 규칙 기반' : '돈줄 도우미 · ' + r.provider) : '돈줄 도우미';
+          var txt = ok ? r.text : ((r && r.error) || '답변을 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          who.textContent = label;
+          S.chat.push({ role: 'bot', text: txt, who: label });
+          CCSUX.typeText(body, txt);
+        });
+      }).catch(function (e) {
+        load.stop(function () {
+          var txt = '네트워크 오류: ' + e.message;
+          S.chat.push({ role: 'bot', text: txt, who: '돈줄 도우미' });
+          CCSUX.typeText(body, txt);
+        });
+      });
   }
+
   $('#btnSend').addEventListener('click', function () { var i = $('#chatInput'); ask(i.value); i.value = ''; });
   $('#chatInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); ask(this.value); this.value = ''; }
