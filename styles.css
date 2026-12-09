@@ -853,6 +853,52 @@ html[data-theme="light"] {
 .seg2 button { flex: 1; padding: 5px 6px; font-size: 10.5px; color: var(--tx-3); background: var(--panel-2); }
 .seg2 button.on { background: var(--amber-dim); color: var(--amber); font-weight: 700; }
 
+/* ── 🩺 내 보유종목 AI 진단 (캡틴 AI 고객센터) ─────────────── */
+.hp-tabs { display: flex; gap: 6px; margin: 0 0 10px; }
+.hp-tabs button {
+  flex: 1; min-width: 0; padding: 9px 7px;
+  border: 1px solid var(--line-2); border-radius: 9px;
+  background: var(--panel-2); color: var(--tx-3);
+  font-size: 12px; font-weight: 600; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hp-tabs button.on { border-color: var(--amber); background: var(--amber-dim); color: var(--amber); }
+.hp-pane { display: none; }
+.hp-pane.on { display: block; }
+.dg-field { position: relative; display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.dg-field .input { width: 100%; }
+.dg-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.dg-chips:empty { display: none; }
+.dg-chips .chip { font-size: 10.5px; }
+.dg-saved { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.dg-saved:empty { display: none; }
+.dg-sv {
+  display: flex; align-items: center; gap: 7px;
+  border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px;
+  background: var(--panel);
+}
+.dg-sv-n { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-sv-v { font-family: var(--f-n); font-size: 10.5px; color: var(--tx-3); margin-top: 1px; }
+.dg-sv .btn { flex: none; }
+.dg-sv-x { flex: none; padding: 0 4px; font-size: 16px; line-height: 1; color: var(--tx-3); }
+.dg-notice { margin-bottom: 8px; font-size: 10.5px; line-height: 1.7; color: var(--tx-2); word-break: keep-all; }
+.dg-sum { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; flex-wrap: nowrap; }
+.dg-sum-px { font-family: var(--f-n); font-size: 22px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.dg-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.dg-cards .kv { padding: 9px 10px; }
+.dg-cards .kv-v { font-size: 15px; }
+.dg-lad { display: flex; flex-direction: column; }
+.dg-lad-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 11.5px; }
+.dg-lad-row:last-child { border-bottom: 0; }
+.dg-lad-row b { font-family: var(--f-n); font-weight: 600; font-size: 12px; }
+.dg-lad-row.dg-avg-mark { color: var(--amber); }
+.dg-lad-row.dg-avg-mark b { color: var(--amber); }
+.dg-fund { display: flex; flex-direction: column; }
+.dg-fund-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 11.5px; border-bottom: 1px dashed var(--line); }
+.dg-fund-row:last-child { border-bottom: 0; }
+.dg-fund-row span { color: var(--tx-3); }
+.dg-fund-row b { font-family: var(--f-n); font-weight: 600; text-align: right; }
+
 /* ── 터치 차트 툴바 · OHLCV ─────────────────────────────── */
 .ch-tools { padding: 0 10px 8px; display: flex; flex-direction: column; gap: 6px; }
 .ch-row { display: flex; align-items: center; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }

@@ -859,6 +859,24 @@
   }
 
   function promptFor(mode, rp) {
+    if (mode === 'position') {
+      var P = rp.position || {}, pi = rp.ind || {}, pl = rp.levels || {};
+      function p2(v) { return v == null ? '-' : ((v > 0 ? '+' : '') + (Math.round(v * 100) / 100) + '%'); }
+      var w = rp.whale || {};
+      return '아래는 사용자가 직접 입력한 보유 평단가·보유 수량과, 방금 조회한 실제 시세·지표입니다. 이 데이터만 근거로 내 포지션 진단 리포트를 작성하세요. 행동 지시·권유 문장은 쓰지 마세요.\n' +
+        '종목: ' + rp.name + '(' + rp.symbol + ', ' + rp.market + ') / 현재가 ' + fpx2(rp.price, rp.market) + ' / 등락 ' + rp.changePct + '%\n' +
+        '내 포지션: 보유 평단 ' + fpx2(P.avg, rp.market) + ' · 보유 수량 ' + P.qty + '주 · 투자 원금 ' + fpx2(P.invested, rp.market) +
+        ' · 평가금액 ' + fpx2(P.value, rp.market) + ' · 평가손익 ' + p2(P.plPct) + ' · 원금 회복 필요 ' + p2(P.recoveryPct) + '\n' +
+        '추정 매집 평단: 20일 ' + fpx2(w.vwap20, rp.market) + '(내 평단 ' + p2(P.vsVwap20) + ') / 60일 ' + fpx2(w.vwap60, rp.market) +
+        '(내 평단 ' + p2(P.vsVwap60) + ') / POC ' + fpx2(w.poc, rp.market) + '(내 평단 ' + p2(P.vsPoc) + ')\n' +
+        '가격대: 1차 상단 기준선 ' + fpx2(pl.r1, rp.market) + ' / 2차 ' + fpx2(pl.r2, rp.market) + ' / 1차 지지 ' + fpx2(pl.s1, rp.market) +
+        ' / 하단 방어선 ' + fpx2(pl.stop, rp.market) + ' / 20일선 ' + fpx2(pi.ma20, rp.market) + '\n' +
+        '차트: 이평 ' + pi.maAlign + ' · RSI ' + pi.rsi + ' · MACD 히스토 ' + pi.macdHist + ' · 거래량 20일 평균 ' + pi.volumeRatio + '배\n' +
+        '4대 점수: 기업 ' + ((rp.scores || {}).company) + ' / 투자 ' + ((rp.scores || {}).invest) + ' / 차트 ' + ((rp.scores || {}).chart) +
+        ' / 모멘텀 ' + ((rp.scores || {}).momentum) + ' / 종합 ' + ((rp.scores || {}).total) + '\n' +
+        '최근 이슈: ' + (rp.news || []).slice(0, 4).map(function (n) { return n.title; }).join('; ') + '\n\n' +
+        '형식: ① 내 포지션 진단 ② 종목 종합 상태와 방향성 ③ 시나리오별 참고 대응 관점(상승 지속·박스 조정·하락 이탈의 관찰 가격대와 내 평단 대비 %). 모든 문장은 서술형으로 쓰고, 숫자는 위 데이터에서만 인용하세요.';
+    }
     if (mode === 'company') {
       var fin = (rp.financials || {}).annual || null, rowsT = '';
       if (fin && fin.order) {
@@ -1151,6 +1169,10 @@
     }
     if (path === 'analyze') {
       return json(analyze(arg('symbol') || '005930'));
+    }
+    if (path === 'diagnose') {
+      /* 정적 미리보기에는 서버 진단이 없다 — 앱이 예시 분석 데이터로 같은 규칙 리포트를 만든다. */
+      return json({ ok: false, preview: true, error: '미리보기 모드 — 예시 분석 데이터로 진단합니다.' });
     }
     if (path === 'pre-surge') {
       return json(preSurgePreview((arg('market') || 'KR').toUpperCase() === 'US' ? 'US' : 'KR'));
