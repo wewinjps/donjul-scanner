@@ -16,7 +16,8 @@ Object.defineProperty(navigator, 'userAgent', {
 (function () {
   var vv = window.visualViewport;
   if (!vv) return;
-  var SIM = 420;   // 키보드가 올라온 뒤 남는 보이는 높이
+  var m = /[?&]sim=(\d{3,4})/.exec(location.search);
+  var SIM = m ? parseInt(m[1], 10) : 420;   // 키보드가 올라온 뒤 남는 보이는 높이
   try {
     Object.defineProperty(vv, 'height', { configurable: true, get: function () { return SIM; } });
     Object.defineProperty(vv, 'offsetTop', { configurable: true, get: function () { return 0; } });
