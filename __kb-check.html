@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>키보드 레이아웃 점검</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<!-- 임시 점검 페이지: 카카오톡 UA를 흉내 내 2단계(방 비밀번호) 화면만 띄워 레이아웃을 잰다.
+     앱 본체·데이터는 전혀 불러오지 않는다. 점검이 끝나면 이 파일은 삭제한다. -->
+<script>
+Object.defineProperty(navigator, 'userAgent', {
+  configurable: true,
+  get: function () { return 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 KAKAOTALK/25.1.0'; }
+});
+</script>
+</head>
+<body>
+<script src="config.js"></script>
+<script src="invite-gate.js"></script>
+</body>
+</html>
