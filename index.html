@@ -29,11 +29,11 @@
   } catch (e) {}
 })();
 </script>
-<script src="config.js?v=3.8.3"></script>
-<script src="invite-gate.js?v=3.8.3"></script>
+<script src="config.js?v=3.8.4"></script>
+<script src="invite-gate.js?v=3.8.4"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.8.3">
-<link rel="stylesheet" href="standalone.css?v=3.8.3">
+<link rel="stylesheet" href="styles.css?v=3.8.4">
+<link rel="stylesheet" href="standalone.css?v=3.8.4">
 </head>
 <body>
 
@@ -351,6 +351,11 @@
         <button type="button" class="on" data-hp="diag" role="tab" aria-selected="true">🩺 내 종목 AI 진단</button>
         <button type="button" data-hp="chat" role="tab" aria-selected="false">💬 도우미 대화</button>
       </div>
+      <div class="ccs-modes" role="tablist" aria-label="고객센터 모드 전환">
+        <button type="button" class="on" data-ccs-mode="svc" role="tab" aria-selected="true">💸 돈줄스캐너 고객센터</button>
+        <button type="button" data-ccs-mode="gen" role="tab" aria-selected="false">✨ 일반 AI</button>
+      </div>
+      <div id="hpGenHost"></div>
 
       <!-- ── 내 보유종목 AI 진단 ── -->
       <div class="hp-pane on" id="hpDiag" role="tabpanel" aria-label="내 보유종목 AI 진단">
@@ -397,12 +402,12 @@
         </div>
       </div>
 
-      <div class="sec-head">
+      <div class="sec-head" id="helpFaqHead">
         <span class="sec-idx">FAQ</span><span class="sec-title">자주 묻는 질문</span>
       </div>
       <div class="panel" id="faqList"></div>
 
-      <div class="panel panel-pad" style="margin-top:10px">
+      <div class="panel panel-pad" id="helpVoice" style="margin-top:10px">
         <div class="row">
           <div class="grow">
             <div class="b sm">고객의 소리</div>
@@ -684,9 +689,9 @@
    카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
-  document.write('<scr' + 'ipt src="bridge.js?v=3.8.3"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.8.3"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.8.3"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="bridge.js?v=3.8.4"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.8.4"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.8.4"></scr' + 'ipt>');
 })();
 </script>
 </body>
