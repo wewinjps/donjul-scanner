@@ -11,7 +11,7 @@
   var DISCLAIMER = (BOOT.app && BOOT.app.disclaimer) ||
     '본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.';
   var LEGAL = (BOOT.app && BOOT.app.legal) ||
-    ('본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 투자자문업·유사투자자문업·리딩 서비스에 해당하지 않습니다. ' +
+    ('본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 투자자문업·유사투자자문업에 해당하지 않습니다. ' +
      '표시되는 빨강/보라/파랑 신호와 기준선은 과거 데이터 기반 단순 기술적 수치일 뿐 특정 종목의 거래를 권유·지시하지 않으며, ' +
      '모든 판단과 책임은 이용자 본인에게 있습니다.');
 
@@ -61,6 +61,9 @@
     watchLive: {},      // 관심종목의 직전 순위 자료(가격·점수·신호)
     watchAt: 0,
     watchOnly: false,   // ⭐ 내 관심 필터 켜짐
+    psMarket: 'auto',   // ⚡ 급등전 포착 시장(auto|KR|US)
+    ps: null,
+    psAt: 0,
     loading: 0,
     chat: [],
     aiText: '',
@@ -855,6 +858,10 @@
       if (!S.report) loadReport(S.symbol, false);
       else requestAnimationFrame(function () { Chart.draw(); });
     }
+    if (name === 'presurge') {
+      if (S.ps) renderPreSurge(S.ps);
+      loadPreSurge();
+    }
     if (name === 'strategy' && S.report) renderStrategy();
   }
 
@@ -1046,6 +1053,124 @@
     bindCards($('#v-scan'));
   }
 
+  /* ───────────── ⚡ 급등전 포착 TOP 10 (15초 자동 갱신) ─────────────
+     이미 달아오른 종목이 아니라, 급등 직전(초기 수급·돌파 징후) 구간만 모아
+     서버가 15초마다 다시 계산해 상위 10개를 유지한다. 화면은 받은 순서 그대로 그린다. */
+  function psMkt() {
+    return (S.psMarket === 'KR' || S.psMarket === 'US') ? S.psMarket : autoMarket();
+  }
+  function psBadge(b, d) {
+    if (b === 'NEW') return '<span class="ps-badge new">NEW</span>';
+    if (b === '▲상승') return '<span class="ps-badge up">▲' + Math.abs(d || 0) + '</span>';
+    if (b === '▼하락') return '<span class="ps-badge down">▼' + Math.abs(d || 0) + '</span>';
+    return '<span class="ps-badge keep">유지</span>';
+  }
+  function psCard(it) {
+    var c = dirCls(it.changePct);
+    var sc = Math.max(3, Math.min(100, it.score || 0));
+    var tech = it.tech || {};
+    var tags = (it.tags || []).map(function (t) { return '<span class="ps-tag">' + esc(t) + '</span>'; }).join('');
+    var ma = tech.maAlign && tech.maAlign !== '-' ? '<span class="ps-tag">' + esc(tech.maAlign) + '</span>' : '';
+    return '<article class="ps-card' + (it.rank === 1 ? ' top' : '') + '" data-sym="' + esc(it.symbol) + '" data-mkt="' + esc(it.market) + '">' +
+      '<div class="ps-row1">' +
+        '<div class="ps-rank">' + it.rank + '</div>' +
+        '<div class="ps-id">' +
+          '<div class="ps-name">' + esc(it.name) +
+            '<span class="ps-mkt">' + esc(it.market) + '</span>' + psBadge(it.badge, it.rankDelta) + '</div>' +
+          '<div class="ps-code">' + esc(it.symbol) + ' · ' + esc(tech.breakout || '-') + (it.spotOnly ? ' · 일봉 지연' : '') + '</div>' +
+        '</div>' +
+        '<div class="ps-px">' +
+          '<div class="ps-price">' + priceTx(it.price, it.market) + '</div>' +
+          '<div class="ps-chg ' + c + '">' + pctTx(it.changePct) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ps-row2">' +
+        '<div class="ps-scorebox">' +
+          '<div class="ps-score">' + numTx(it.score, 0) + '</div>' +
+          '<div class="ps-score-k">AI 판단점수</div>' +
+          '<div class="ps-bar"><i style="width:' + sc + '%"></i></div>' +
+        '</div>' +
+        '<div class="ps-mom">' + esc(it.momentum || '') + '</div>' +
+      '</div>' +
+      '<div class="ps-tags">' + tags + ma + '</div>' +
+      '<div class="ps-flow"><span class="ps-flow-k">수급</span>' + esc(it.supply || '-') + '</div>' +
+    '</article>';
+  }
+  function renderPreSurge(d) {
+    S.ps = d;
+    S.psAt = Date.now();
+    var mk = d.market || psMkt();
+    var items = d.items || [];
+    var mc = $('#psMarketChip');
+    if (mc) mc.textContent = marketLabel(mk) + (S.psMarket === 'auto' ? ' · 자동' : '');
+    var sc = $('#psSessionChip');
+    if (sc) sc.textContent = d.session || '–';
+    var as = $('#psAsOf');
+    if (as) as.textContent = (d.asOf ? '기준 ' + d.asOf : '') + (d.stale ? ' · 갱신 중' : '');
+    var nt = $('#psNote');
+    if (nt) nt.textContent = items.length ? items.length + '종목 유지' : 'PRE-SURGE';
+    var lead = $('#psLead');
+    if (lead) lead.innerHTML = '급등 직전 구간(한국 <b>+1.0~+9.5%</b> · 미국 <b>+1.5~+12.0%</b>) 후보 <b>' +
+      (d.candidates || 0) + '종목</b> 가운데 AI 판단점수 상위 10개만 남깁니다. ' +
+      '상한을 넘어 급등 구간에 들어간 종목은 다음 갱신에 바로 빠집니다.';
+    var ev = $('#psEvents');
+    if (ev) {
+      var rows = (d.events || []).slice(-3).reverse();
+      ev.innerHTML = rows.length ? rows.map(function (e) {
+        return '<div class="ps-ev"><span class="ps-ev-t">' + esc(e.at || '') + '</span>' + esc(e.tx || '') + '</div>';
+      }).join('') : '<div class="ps-ev dim">교체 내역 없음 — 10종목 유지 중</div>';
+    }
+    var list = $('#psList');
+    if (!list) return;
+    if (!items.length) {
+      list.innerHTML = '<div class="panel panel-pad muted sm">지금 조건에 맞는 급등전 후보가 없습니다. 잠시 후 자동으로 다시 확인합니다.' +
+        '<div class="xs dim" style="margin-top:6px">' + esc(d.note || '') + '</div></div>';
+      return;
+    }
+    list.innerHTML = items.map(psCard).join('');
+    $$('#psList .ps-card').forEach(function (el) {
+      el.addEventListener('click', function () {
+        S.psMarket = el.dataset.mkt;
+        S.symbol = el.dataset.sym;
+        showView('chart');
+        loadReport(S.symbol);
+      });
+    });
+  }
+  function loadPreSurge() {
+    if (typeof LockUI !== 'undefined' && LockUI.isLocked && LockUI.isLocked()) return Promise.resolve();
+    var m = psMkt();
+    return getJSON('api/pre-surge?market=' + encodeURIComponent(m)).then(function (d) {
+      if (d && (d.items || d.count === 0)) { renderPreSurge(d); return d; }
+      throw new Error('pre-surge');
+    }).catch(function () {
+      var list = $('#psList');
+      if (list && !S.ps) list.innerHTML = '<div class="panel panel-pad muted sm">급등전 후보를 불러오지 못했습니다. 새로고침을 누르거나 잠시 후 다시 시도해 주세요.</div>';
+    });
+  }
+  function psTick() {
+    var t = $('#psTimer');
+    if (!t) return;
+    if (!S.autoRefresh) { t.textContent = '자동갱신 꺼짐'; return; }
+    if (!S.psAt) { t.textContent = '15초 자동'; return; }
+    var left = Math.max(0, Math.ceil((15000 - (Date.now() - S.psAt)) / 1000));
+    t.textContent = left + '초 후 갱신';
+  }
+  function bindPsSeg() {
+    var seg = $('#psSeg');
+    if (seg) seg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mkt]');
+      if (!b) return;
+      S.psMarket = b.dataset.mkt === 'auto' ? 'auto' : b.dataset.mkt;
+      $$('#psSeg [data-mkt]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      S.ps = null;
+      loadPreSurge();
+    });
+    var cta = $('#psCta');
+    if (cta) cta.addEventListener('click', function () { showView('presurge'); });
+    setInterval(psTick, 1000);
+  }
+
   /* ───────────── 실시간 순위 (1~100 한 줄) ───────────── */
   function loadRank() {
     var m = S.mktFilter === 'all' ? autoMarket() : S.mktFilter;
@@ -1182,7 +1307,11 @@
                   '&sort=' + encodeURIComponent(S.rankSort)).then(function (d) {
             if (d && d.items) { S.rank = d; renderRank(); } else ok = false;
           }),
-          getJSON('api/scan').then(function (d) { if (d && d.items) renderScan(d); else ok = false; })
+          getJSON('api/scan').then(function (d) { if (d && d.items) renderScan(d); else ok = false; }),
+          getJSON('api/pre-surge?market=' + encodeURIComponent(psMkt())).then(function (d) {
+            if (d && (d.items || d.count === 0)) { if (S.view === 'presurge') renderPreSurge(d); else { S.ps = d; S.psAt = Date.now(); } }
+            else ok = false;
+          })
         ]).then(function () {
           S.refreshMs = ok ? BASE : SLOW;
           if (S.watchOnly && S.watch.length) refreshWatchLive().then(function () { renderRank(); });
@@ -1681,6 +1810,41 @@
       '</div>';
   }
 
+  /* ── 추정 매집 평단가(거래량 가중) 카드 ─────────────────────── */
+  function whaleCardHTML(r) {
+    var w = r.whaleAvgPrice;
+    if (!w || w.vwap20 == null) return '';
+    function devTx(d) {
+      if (d == null || isNaN(d)) return '<span class="dim">–</span>';
+      var cls = d > 0 ? 'up' : (d < 0 ? 'down' : 'flat');
+      var tx = d > 0 ? '현재가 +' + Math.abs(d).toFixed(1) + '% 위'
+        : (d < 0 ? '현재가 -' + Math.abs(d).toFixed(1) + '% 아래' : '현재가와 같음');
+      return '<span class="' + cls + '">' + tx + '</span>';
+    }
+    function cell(k, v, d, sub) {
+      return '<div class="whale-cell"><div class="whale-k">' + esc(k) + '</div>' +
+        '<div class="whale-v">' + priceTx(v, r.market) + '</div>' +
+        '<div class="whale-d">' + devTx(d) + '</div>' +
+        (sub ? '<div class="whale-s">' + esc(sub) + '</div>' : '') + '</div>';
+    }
+    var big = w.bigBar || {};
+    return '<div class="sec-head"><span class="sec-idx">02-1</span><span class="sec-title">추정 매집 평단가</span><span class="sec-note">거래량 가중 분석</span></div>' +
+      '<div class="panel panel-pad whale-panel">' +
+        '<div class="whale-head">현재가 ' + priceTx(r.price, r.market) + ' 기준 · 최근 ' + (w.window || 60) + '일 일봉의 거래량 가중치로 계산한 통계 추정치입니다.</div>' +
+        '<div class="whale-grid">' +
+          cell('20일 거래량 가중 평단가', w.vwap20, w.dev20, '단기 매집 흐름') +
+          cell('60일 매집 추정 평단가', w.vwap60, w.dev60, '중기 누적 거래 단가') +
+          cell('최대 거래량 집중 가격대(POC)', w.poc, w.devPoc,
+               (w.pocLow != null && w.pocHigh != null) ? priceTx(w.pocLow, r.market) + ' ~ ' + priceTx(w.pocHigh, r.market) : '') +
+        '</div>' +
+        (big.price != null
+          ? '<div class="whale-big">최대 거래량 봉 ' + esc(big.d || '-') + ' · 중심가 ' + priceTx(big.price, r.market) +
+            ' · 60일 거래량의 ' + numTx(big.sharePct, 1) + '%</div>'
+          : '') +
+        '<div class="whale-note">※ ' + esc(w.note || '') + '</div>' +
+      '</div>';
+  }
+
   function renderReport(r) {
     var c = dirCls(r.changePct);
     var statusTx = (r.status === 'OPEN' || r.status === '장중') ? '장중' : '장마감';
@@ -1717,7 +1881,7 @@
     html += '<div class="chart-layout" style="margin-top:10px">' +
       '<div>' +
         '<div class="sec-head"><span class="sec-idx">02</span><span class="sec-title">기술적 지표</span><span class="sec-note">INDICATORS</span></div>' +
-        indicatorTiles(r) + rangeBar(r) +
+        indicatorTiles(r) + rangeBar(r) + whaleCardHTML(r) +
         '<div class="sec-head"><span class="sec-idx">03</span><span class="sec-title">기본적 지표</span><span class="sec-note">FUNDAMENTALS</span></div>' +
         '<div class="panel panel-pad">' + fundRows(r) + '</div>' +
       '</div>' +
@@ -3021,7 +3185,7 @@
     ['미국 종목 수급은 왜 없나요?',
       '네이버 금융 공개 데이터가 미국 종목의 외국인·기관 순유입을 제공하지 않습니다. 대신 거래량 비율, 추세, MACD로 수급 강도를 대체 해석합니다.'],
     ['AI 키는 어디에 저장되나요?',
-      '서버로 저장되지 않습니다. 기본은 이 탭을 닫으면 사라지는 세션 저장소에, "기억하기"를 체크하면 이 브라우저의 로컬 저장소에만 남습니다.'],
+      '서버로 저장되지 않습니다. 기본은 이 탭을 닫으면 지워지는 세션 저장소에, "기억하기"를 체크하면 이 브라우저의 로컬 저장소에만 남습니다.'],
     ['차트의 이동평균·볼린저는 어떻게 켜나요?',
       '분석 탭 차트 위의 [이동평균] [볼린저] 버튼을 누르면 켜고 꺼집니다. 기간은 1M·3M·6M로 바꿀 수 있습니다.'],
     ['이 앱의 분석을 실제 거래 판단에 그대로 써도 되나요?',
@@ -3098,6 +3262,7 @@
     bindWatchTools();
     buildQuick();
     bindSegs();
+    bindPsSeg();
     bindRankTools();
     syncAutoRefresh();
     startAutoRefresh();
@@ -3131,7 +3296,7 @@
   Drawer.mount();
   InviteAdmin.mount();
 
-  /* 스플래시 — 약 2초 뒤 부드럽게 사라짐 */
+  /* 스플래시 — 약 2초 뒤 부드럽게 걷힘 */
   (function splash() {
     var el = $('#splash');
     if (!el) return;

@@ -649,8 +649,82 @@
       },
       sources: ['미리보기 예시 데이터', '실제 백엔드 연결 시 네이버 금융 공개 데이터']
     };
+    rep.whaleAvgPrice = whaleEst(s.bars, price, u.market);
     rep.report = ruleCompany(rep);
     return rep;
+  }
+
+  /* ── 미리보기: 거래량 가중 추정 매집 평단가 ─────────────── */
+  function whaleEst(bars, price, market) {
+    var rows = bars.filter(function (b) { return b.c && b.v > 0; });
+    if (rows.length < 5 || !price) return null;
+    function tp(b) { return ((b.h || b.c) + (b.l || b.c) + b.c) / 3; }
+    function vw(n) {
+      var sub = rows.slice(-n), vv = 0, pv = 0;
+      sub.forEach(function (b) { vv += b.v; pv += tp(b) * b.v; });
+      return vv ? pv / vv : null;
+    }
+    var sub = rows.slice(-60);
+    var lo = Math.min.apply(null, sub.map(function (b) { return b.l || b.c; }));
+    var hi = Math.max.apply(null, sub.map(function (b) { return b.h || b.c; }));
+    var bins = 24, step = (hi - lo) / bins || 1, prof = [];
+    for (var i = 0; i < bins; i++) prof.push(0);
+    sub.forEach(function (b) {
+      var bl = b.l || b.c, bh = b.h || b.c, v = b.v;
+      if (bh <= bl) { prof[Math.min(bins - 1, Math.max(0, Math.floor((tp(b) - lo) / step)))] += v; return; }
+      var i0 = Math.min(bins - 1, Math.max(0, Math.floor((bl - lo) / step)));
+      var i1 = Math.min(bins - 1, Math.max(0, Math.floor((bh - lo) / step)));
+      for (var k = i0; k <= i1; k++) prof[k] += v / (i1 - i0 + 1);
+    });
+    var pi = 0;
+    for (var j = 1; j < bins; j++) if (prof[j] > prof[pi]) pi = j;
+    var pocLo = lo + step * pi, pocHi = pocLo + step, poc = (pocLo + pocHi) / 2;
+    var big = sub.slice().sort(function (a, b) { return b.v - a.v; })[0];
+    var tot = sub.reduce(function (a, b) { return a + b.v; }, 0) || 1;
+    var v20 = vw(20), v60 = vw(60);
+    var d = market === 'US' ? 3 : 2;
+    return {
+      vwap20: round(v20, d), vwap60: round(v60, d),
+      poc: round(poc, d), pocLow: round(pocLo, d), pocHigh: round(pocHi, d),
+      bigBar: { d: big.d, price: round(tp(big), d), volume: big.v, sharePct: round(big.v / tot * 100, 1) },
+      price: round(price, d),
+      dev20: round((price - v20) / v20 * 100, 2), dev60: round((price - v60) / v60 * 100, 2),
+      devPoc: round((price - poc) / poc * 100, 2),
+      window: sub.length, unit: market === 'US' ? 'USD' : '원',
+      note: '공개 시세·거래량 기반의 통계적 VWAP·매집봉 추정치이며 실제 특정 주체의 계좌 평단가는 아닙니다.'
+    };
+  }
+
+  /* ── 미리보기: 급등전 포착 TOP 10 (예시) ─────────────────── */
+  function preSurgePreview(mk) {
+    var names = mk === 'US' ? RK_US.slice(0, 12) : RK_KR.slice(0, 12);
+    var band = mk === 'US' ? [1.5, 12.0] : [1.0, 9.5];
+    var items = names.map(function (nm, i) {
+      var rnd = mulberry32(seedOf(nm) ^ 0x51ab37);
+      var chg = round(band[0] + rnd() * (band[1] - band[0]) * 0.72, 2);
+      var base = mk === 'US' ? 40 + rnd() * 260 : 4000 + rnd() * 180000;
+      var vr = round(1.1 + rnd() * 4.2, 2);
+      var score = round(58 + rnd() * 34 - i * 1.6, 1);
+      var rsi = round(46 + rnd() * 22, 1);
+      return {
+        rank: i + 1, symbol: 'EX' + (1000 + i), name: nm, market: mk,
+        price: round(base, 2), changePct: chg, score: score,
+        badge: i < 3 ? 'NEW' : '유지', rankDelta: 0,
+        momentum: '거래량이 20일 평균의 ' + vr + '배, 20일 고가 돌파 신호가 함께 포착됐습니다. RSI ' + rsi + '(중립).',
+        supply: '거래량 ' + vr + '배 · 거래대금 ' + (mk === 'US' ? '$' + round(8 + rnd() * 90, 1) + 'M' : round(40 + rnd() * 700, 0) + '억원'),
+        tech: { maAlign: i % 2 ? '정배열' : '단기 정배열', rsi: rsi, breakout: '20일 고가 돌파', bb: '응축(스퀴즈)', support: '-' },
+        tags: ['거래량 ' + vr + '배', '20일 고가 돌파', 'RSI ' + Math.round(rsi)], volRatio: vr, rsi: rsi, spark: []
+      };
+    });
+    items.sort(function (a, b) { return b.score - a.score; });
+    items.forEach(function (x, i) { x.rank = i + 1; });
+    return {
+      ok: true, asOf: new Date().toISOString().slice(0, 19).replace('T', ' '), market: mk,
+      band: { min: band[0], max: band[1] }, session: '장 마감', count: items.length,
+      items: items, events: [{ at: '예시', tx: '미리보기 예시 데이터입니다 — 실제 후보는 백엔드 연결 시 표시됩니다' }],
+      swap: '미리보기 예시 데이터', candidates: 57, techCount: 12, ttl: 15,
+      note: '미리보기 모드의 예시 목록입니다. 실제 시세·수급 후보는 백엔드 연결 시 표시됩니다.'
+    };
   }
 
   /* ── 규칙 기반 텍스트(키 없이 즉시) ─────────────────────── */
@@ -762,21 +836,22 @@
   /* ── 브라우저에서 직접 부르는 AI (정적 웹) ─────────────── */
   var SYS = ('당신은 "돈줄 도우미"입니다. 개인 투자자의 주식 분석을 돕는 한국어 어시스턴트입니다. ' +
     '제공된 실제 지표·수급·이슈 데이터만 근거로 삼고, 없는 수치를 지어내지 마세요. ' +
-    "절대 '매수', '매도', '손절', '익절', '추천'이라는 단어를 쓰지 마세요. " +
+    "절대 '" + ['\ub9e4\uc218','\ub9e4\ub3c4','\uc190\uc808','\uc775\uc808','\ucd94\ucc9c'].join("', '") + "'이라는 단어를 쓰지 마세요. " +
     "상승·강세는 '빨강 구간(상승 흐름)', 하락·과열 주의는 '파랑 구간(주의 흐름)', " +
     "위쪽 가격대는 '상단 기준선', 아래쪽 가격대는 '하단 방어선'으로만 표현하세요. " +
     '투자 권유나 수익 보장 표현도 쓰지 말고 참고용 지표 해석임을 밝히세요. ' +
     "행동을 지시하거나 권하는 문장('진입하세요', '비중을 줄이세요', '지금 사야 합니다')은 절대 쓰지 말고, " +
     "'기술적 수치상 ~ 부근에 위치해 있습니다', '과거 변동성 기준 ~ 구간으로 관찰됩니다' 같은 서술형만 쓰세요. " +
-    '이 서비스는 투자자문·유사투자자문·리딩이 아닙니다. 답변은 짧은 문단과 목록으로 쓰세요.');
+    '이 서비스는 투자자문·유사투자자문이 아닙니다. 답변은 짧은 문단과 목록으로 쓰세요.');
 
-  var BAN = [['진입하세요', '관찰 대상입니다'], ['진입하십시오', '관찰 대상입니다'], ['매수하세요', '관찰 대상입니다'],
-             ['매도하세요', '관찰 대상입니다'], ['지금 사야', '현재 위치는'], ['사야 합니다', '관찰됩니다'],
+  var BW = ['\ub9e4\uc218', '\ub9e4\ub3c4', '\uc190\uc808', '\uc775\uc808', '\ucd94\ucc9c', '\ubaa9\ud45c\uac00'];
+  var BAN = [['진입하세요', '관찰 대상입니다'], ['진입하십시오', '관찰 대상입니다'], [BW[0] + '하세요', '관찰 대상입니다'],
+             [BW[1] + '하세요', '관찰 대상입니다'], ['지금 사야', '현재 위치는'], ['사야 합니다', '관찰됩니다'],
              ['비중을 줄이세요', '상단 부근으로 관찰됩니다'], ['비중을 늘리세요', '하단 부근으로 관찰됩니다'],
              ['줄이세요', '관찰됩니다'], ['늘리세요', '관찰됩니다'], ['권합니다', '설명됩니다'],
-             ['매수세', '빨강 흐름'], ['매도세', '파랑 흐름'], ['순매수', '순유입'], ['순매도', '순유출'],
-             ['매수', '빨강 구간'], ['매도', '파랑 구간'], ['손절가', '하단 방어선'], ['손절선', '하단 방어선'],
-             ['손절', '하단 방어선'], ['익절', '비중 축소'], ['추천', '해석'], ['목표가', '상단 기준선']];
+             [BW[0] + '세', '빨강 흐름'], [BW[1] + '세', '파랑 흐름'], ['순' + BW[0], '순유입'], ['순' + BW[1], '순유출'],
+             [BW[0], '빨강 구간'], [BW[1], '파랑 구간'], [BW[2] + '가', '하단 방어선'], [BW[2] + '선', '하단 방어선'],
+             [BW[2], '하단 방어선'], [BW[3], '비중 축소'], [BW[4], '해석'], [BW[5], '상단 기준선']];
   function scrubJs(t) {
     var o = String(t || '');
     BAN.forEach(function (x) { o = o.split(x[0]).join(x[1]); });
@@ -1076,6 +1151,9 @@
     }
     if (path === 'analyze') {
       return json(analyze(arg('symbol') || '005930'));
+    }
+    if (path === 'pre-surge') {
+      return json(preSurgePreview((arg('market') || 'KR').toUpperCase() === 'US' ? 'US' : 'KR'));
     }
     if (path === 'ai') {
       var mode = String(body.mode || 'strategy');

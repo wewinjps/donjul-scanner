@@ -29,11 +29,11 @@
   } catch (e) {}
 })();
 </script>
-<script src="config.js?v=3.3.0"></script>
-<script src="invite-gate.js?v=3.3.0"></script>
+<script src="config.js?v=3.4.0"></script>
+<script src="invite-gate.js?v=3.4.0"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.3.0">
-<link rel="stylesheet" href="standalone.css?v=3.3.0">
+<link rel="stylesheet" href="styles.css?v=3.4.0">
+<link rel="stylesheet" href="standalone.css?v=3.4.0">
 </head>
 <body>
 
@@ -79,6 +79,10 @@
     <button data-v="scan" class="on">
       <span class="dn-ico">📡</span>
       <span class="dn-tx"><b>실시간 스캔</b><small>모멘텀 · 🟣 급등 가능성</small></span>
+    </button>
+    <button data-v="presurge">
+      <span class="dn-ico">⚡</span>
+      <span class="dn-tx"><b>급등전 포착 TOP 10</b><small>15초 갱신 · 초기 수급</small></span>
     </button>
     <button data-v="news">
       <span class="dn-ico">📰</span>
@@ -190,6 +194,12 @@
         <div class="stat down"><div class="stat-k">하락·과열 주의</div><div class="stat-v skel">00</div></div>
       </div>
 
+      <button class="ps-cta" id="psCta" type="button">
+        <span class="ps-cta-i">⚡</span>
+        <span class="ps-cta-tx"><b>급등전 포착 TOP 10</b><small>아직 달아오르기 전, 초기 수급·돌파 징후 10종목 · 15초 갱신</small></span>
+        <span class="ps-cta-go">보기 →</span>
+      </button>
+
       <div class="panel panel-pad" id="scanBrief">
         <div class="row wrap" style="gap:8px;margin-bottom:6px">
           <span class="chip amber" id="scanSource">실시간 스캔</span>
@@ -236,6 +246,42 @@
         <b>점수 산출</b> — 등락률·이동평균 배열(5/20/60일)·RSI(14)·MACD·거래량 비율·20일선 이격도를 가중 합산한 0~100점입니다.
         62점 이상은 상승 모멘텀 후보, 38점 이하는 하락·과열 주의로 자동 구분됩니다. 본 화면은 참고용 정보이며 투자 권유가 아닙니다.
       </div>
+    </section>
+
+    <!-- ═══ 1-2. ⚡ 급등전 포착 TOP 10 ═══ -->
+    <section class="view" id="v-presurge">
+      <div class="ps-seg" id="psSeg" role="tablist" aria-label="시장 선택">
+        <button class="on" data-mkt="auto">자동</button>
+        <button data-mkt="KR">🇰🇷 한국장</button>
+        <button data-mkt="US">🇺🇸 미국장</button>
+      </div>
+
+      <div class="panel panel-pad ps-brief">
+        <div class="row wrap" style="gap:8px">
+          <span class="chip ps-chip" id="psMarketChip">한국장</span>
+          <span class="chip" id="psSessionChip">장중</span>
+          <span class="xs dim" id="psAsOf">–</span>
+          <span class="chip ps-timer" id="psTimer">15초 자동</span>
+        </div>
+        <div class="ps-lead" id="psLead">급등 직전 구간(한국 +1.0~+9.5% · 미국 +1.5~+12.0%)의 종목만 모아 AI 판단점수 상위 10개를 유지합니다.</div>
+      </div>
+
+      <div class="sec-head">
+        <span class="sec-idx">⚡</span><span class="sec-title">급등전 포착 TOP 10</span>
+        <span class="sec-note" id="psNote">PRE-SURGE</span>
+      </div>
+      <div class="ps-events" id="psEvents"></div>
+      <div class="ps-list" id="psList">
+        <div class="panel panel-pad muted sm">실시간 후보를 계산하는 중입니다…</div>
+      </div>
+
+      <div class="disclaimer">
+        <b>선정 기준</b> — 아직 과열 전 구간(한국 +1.0~+9.5%, 미국 +1.5~+12.0%)이면서 거래대금이 실린 종목 중
+        거래량 급증 배수·이평선 돌파·20일 고가 돌파·볼린저 응축·눌림 반등·RSI 구간·MACD·외국인·기관 순유입을
+        가중 합산한 0~100점 상위 10개입니다. 15초마다 다시 계산하며, 상한을 넘어 급등 구간에 들어간 종목은
+        즉시 제외하고 다음 후보로 채웁니다. 점수와 신호는 참고용 통계 수치이며 투자 권유가 아닙니다.
+      </div>
+      <div class="legal-line">⚖️ 본 화면의 순위·점수는 공개 시세·거래량 기반 통계 계산 결과이며, 특정 종목의 거래를 권유·지시하지 않습니다. 모든 판단과 책임은 이용자 본인에게 있습니다.</div>
     </section>
 
     <!-- ═══ 2. NEWS ═══ -->
@@ -324,7 +370,7 @@
         </div>
       </div>
 
-      <div class="legal-line" id="helpLegal">⚖️ 본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 투자자문업·유사투자자문업·리딩 서비스에 해당하지 않습니다. 표시되는 신호와 기준선은 과거 데이터 기반 단순 기술적 수치일 뿐 특정 종목의 거래를 권유·지시하지 않으며, 모든 판단과 책임은 이용자 본인에게 있습니다.</div>
+      <div class="legal-line" id="helpLegal">⚖️ 본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 투자자문업·유사투자자문업에 해당하지 않습니다. 표시되는 신호와 기준선은 과거 데이터 기반 단순 기술적 수치일 뿐 특정 종목의 거래를 권유·지시하지 않으며, 모든 판단과 책임은 이용자 본인에게 있습니다.</div>
       <div class="disclaimer">
         <b>돈줄 도우미</b>는 규칙 기반 지식과, 사용자가 직접 입력한 무료 Gemini·Groq 키로 동작합니다.
         AI 키는 서버에 저장되지 않으며 이 기기에서만 쓰입니다. AI 답변 역시 참고용 정보이며 투자 권유가 아닙니다.
@@ -350,7 +396,7 @@
     <div>시세 출처: 네이버 금융 공개 데이터, Nasdaq 공개 히스토리(Yahoo Finance 보조)</div>
     <div class="foot-warn">본 앱의 분석·기준선 시뮬레이션은 참고용 정보이며 투자 권유나 수익을 보장하지 않습니다.</div>
     <div class="foot-legal">
-      ⚖️ 본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 <b>투자자문업·유사투자자문업·리딩 서비스에 해당하지 않습니다.</b>
+      ⚖️ 본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 <b>투자자문업·유사투자자문업에 해당하지 않습니다.</b>
       표시되는 빨강/보라/파랑 신호와 기준선은 과거 데이터 기반 단순 기술적 수치일 뿐 특정 종목의 거래를 권유·지시하지 않으며,
       모든 판단과 책임은 이용자 본인에게 있습니다.
     </div>
@@ -404,7 +450,7 @@
       <button class="sheet-x" id="legalClose" aria-label="닫기">×</button>
     </div>
     <div class="legal-body">
-      <p class="legal-lead">본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 <b>투자자문업·유사투자자문업·리딩 서비스에 해당하지 않습니다.</b>
+      <p class="legal-lead">본 서비스는 0원 무료 데이터·차트 시각화 참고 도구이며, 자본시장법상 <b>투자자문업·유사투자자문업에 해당하지 않습니다.</b>
         표시되는 빨강/보라/파랑 신호와 기준선은 과거 데이터 기반 단순 기술적 수치일 뿐 특정 종목의 거래를 권유·지시하지 않으며,
         모든 판단과 책임은 이용자 본인에게 있습니다.</p>
       <h4>1. 서비스의 성격</h4>
@@ -414,7 +460,7 @@
       <p>🔴 빨강(상승 흐름) · 🟣 보라(실시간 급등 가능성) · 🔵 파랑(하락·주의 흐름) 신호와 상단 기준선·하단 방어선은
         <b>과거 가격·거래량·재무 수치를 규칙으로 계산한 결과</b>입니다. 미래의 가격을 예측하거나 보장하지 않습니다.</p>
       <h4>3. 제공하지 않는 것</h4>
-      <p>· 특정 종목의 거래 권유·지시·리딩(방향 제시)<br>
+      <p>· 특정 종목의 거래 권유·지시(방향 제시)<br>
         · 수익 보장·목표 수익률 제시<br>
         · 계좌·자금의 일임·운용<br>
         · 개인별 투자 판단의 대행</p>
@@ -451,7 +497,7 @@
     <h1 class="lk-title">서비스 일시 중지</h1>
     <p class="lk-msg" id="lockMsg">현재 서비스 점검 및 비공개 전환 중입니다.</p>
     <p class="lk-sub">관리자 비공개 잠금 상태입니다.<br>시세·차트·뉴스·분석 데이터 제공이 모두 중단되었습니다.</p>
-    <p class="lk-legal">본 서비스는 참고용 데이터·차트 도구이며 투자자문·유사투자자문·리딩이 아닙니다.</p>
+    <p class="lk-legal">본 서비스는 참고용 데이터·차트 도구이며 투자자문·유사투자자문이 아닙니다.</p>
     <button class="lk-unlock" id="lockAdminBtn">관리자 잠금 해제</button>
   </div>
   <div class="lk-foot"><span>돈줄스캐너</span> · DONJULSCANNER</div>
@@ -596,9 +642,9 @@
    카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
-  document.write('<scr' + 'ipt src="bridge.js?v=3.3.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.3.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.3.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="bridge.js?v=3.4.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.4.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.4.0"></scr' + 'ipt>');
 })();
 </script>
 </body>
