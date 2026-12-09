@@ -1611,3 +1611,10 @@ body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
   .whale-d, .whale-s { margin-top: 0; }
   .ps-mom { font-size: 11px; }
 }
+
+.ps-tech { margin-top: 7px; font-size: 10px; color: var(--tx-2); line-height: 1.5; word-break: keep-all; }
+.ps-tech-k {
+  display: inline-block; margin-right: 5px; font-size: 9px; font-weight: 800; color: var(--tx-3);
+  border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px;
+}
+.ps-tech b { font-weight: 800; }

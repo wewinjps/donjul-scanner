@@ -1065,6 +1065,22 @@
     if (b === '▼하락') return '<span class="ps-badge down">▼' + Math.abs(d || 0) + '</span>';
     return '<span class="ps-badge keep">유지</span>';
   }
+  function psTechLine(it) {
+    var t = it.tech || {};
+    if (t.ma5 == null && t.ma20 == null) return '';
+    var bits = [];
+    if (t.ma5 != null) bits.push('5일 ' + priceTx(t.ma5, it.market));
+    if (t.ma20 != null) bits.push('20일 ' + priceTx(t.ma20, it.market));
+    if (t.ma60 != null) bits.push('60일 ' + priceTx(t.ma60, it.market));
+    var pos = '';
+    if (t.ma20 != null && it.price != null) {
+      var d = (it.price - t.ma20) / t.ma20 * 100;
+      pos = (it.price >= t.ma20 ? '20일선 위 +' : '20일선 아래 ') + d.toFixed(1) + '%';
+    }
+    return '<div class="ps-tech"><span class="ps-tech-k">기술</span>' + esc(bits.join(' · ')) +
+      (pos ? ' · <b class="' + dirCls(it.price != null && t.ma20 != null ? it.price - t.ma20 : null) + '">' + pos + '</b>' : '') +
+      (t.support && t.support !== '-' ? ' · 지지 ' + esc(t.support) : '') + '</div>';
+  }
   function psCard(it) {
     var c = dirCls(it.changePct);
     var sc = Math.max(3, Math.min(100, it.score || 0));
@@ -1092,6 +1108,7 @@
         '</div>' +
         '<div class="ps-mom">' + esc(it.momentum || '') + '</div>' +
       '</div>' +
+      psTechLine(it) +
       '<div class="ps-tags">' + tags + ma + '</div>' +
       '<div class="ps-flow"><span class="ps-flow-k">수급</span>' + esc(it.supply || '-') + '</div>' +
     '</article>';
