@@ -15,7 +15,7 @@ import os
 import shutil
 import sys
 
-VERSION = "3.7.0"          # 자산 캐시를 확실히 갱신하기 위해 링크에 붙인다
+VERSION = "3.8.0"          # 자산 캐시를 확실히 갱신하기 위해 링크에 붙인다
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.environ.get("DONJUL_SRC") or "/workspace/products/stock-analyzer"
 COPY = ["app.js", "styles.css"]

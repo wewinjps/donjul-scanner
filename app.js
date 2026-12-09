@@ -3668,11 +3668,11 @@
     }
     if (b.fin) {
       var fb2 = b.fin, fcs = [];
-      if (fb2.revenue != null) fcs.push(dgCell('매출(연간)', Math.round(fb2.revenue).toLocaleString('ko-KR'), fb2.unit || '', ''));
-      if (fb2.operating != null) fcs.push(dgCell('영업이익', Math.round(fb2.operating).toLocaleString('ko-KR'), fb2.unit || '', ''));
-      if (fb2.opm != null) fcs.push(dgCell('영업이익률', numTx(fb2.opm, 1) + '%', '본업 수익성', ''));
-      if (fb2.roe != null) fcs.push(dgCell('ROE', numTx(fb2.roe, 1) + '%', '자기자본 수익성', ''));
-      if (fb2.debt != null) fcs.push(dgCell('부채비율', numTx(fb2.debt, 1) + '%', '재무 건전성', ''));
+      fcs.push(dgCell('매출(연간)', fb2.revenue == null ? '-' : Math.round(fb2.revenue).toLocaleString('ko-KR'), fb2.unit || '', ''));
+      fcs.push(dgCell('영업이익', fb2.operating == null ? '-' : Math.round(fb2.operating).toLocaleString('ko-KR'), fb2.operating == null ? '공개 제한' : (fb2.unit || ''), ''));
+      fcs.push(dgCell('영업이익률', fb2.opm == null ? '-' : numTx(fb2.opm, 1) + '%', fb2.opm == null ? '공개 제한' : '본업 수익성', ''));
+      fcs.push(dgCell('ROE', fb2.roe == null ? '-' : numTx(fb2.roe, 1) + '%', fb2.roe == null ? '공개 제한' : '자기자본 수익성', ''));
+      fcs.push(dgCell('부채비율', fb2.debt == null ? '-' : numTx(fb2.debt, 1) + '%', fb2.debt == null ? '공개 제한' : '재무 건전성', ''));
       if (fcs.length) {
         H.push('<div class="panel panel-pad" style="margin-top:8px"><div class="xs dim" style="margin-bottom:6px">재무 체력 · 연간 ' +
           esc(fb2.period || '-') + ' · 단위 ' + esc(fb2.unit || '-') + '</div><div class="dg-cards">' + fcs.join('') + '</div></div>');
