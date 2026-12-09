@@ -3677,7 +3677,7 @@
     if (lv.r1 != null) {
       scen.push('<div class="scen"><div class="scen-h"><span class="lbl" style="color:var(--up);border:1px solid var(--up)">상승 지속</span></div>' +
         '<div class="scen-t">조건 · 종가가 1차 상단 기준선 ' + priceTx(lv.r1, mk) + ' 위 유지 + 거래량 20일 평균 1.3배</div>' +
-        '<div class="scen-a">이 가격대는 내 평단 대비 ' + dgPct(P.vsR1) + (lv.r2 != null ? ', 2차 기준선 ' + priceTx(lv.r2, mk) + '는 ' + dgPct(P.vsR2) : '') + '로 계산됩니다.</div></div>');
+        '<div class="scen-a">이 가격대는 내 평단 대비 ' + dgPct(P.vsR1) + (lv.r2 != null ? ', 2차 기준선(' + priceTx(lv.r2, mk) + ')은 ' + dgPct(P.vsR2) : '') + '로 계산됩니다.</div></div>');
     }
     if (lv.s1 != null || ind.ma20 != null) {
       scen.push('<div class="scen"><div class="scen-h"><span class="lbl" style="color:var(--amber);border:1px solid var(--amber)">박스·조정</span></div>' +
