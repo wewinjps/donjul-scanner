@@ -144,7 +144,63 @@
     + 'background:linear-gradient(180deg,rgba(255,93,108,.13),rgba(255,93,108,.05));'
     + 'padding:11px 13px;font-size:11.5px;line-height:1.7;color:#ffc9ce;font-weight:600;word-break:keep-all}'
     + '.djs-gate .dg-legal b{color:#fff;font-weight:900}'
-    + '.djs-gate .dg-foot .dg-legal{margin:0 0 2px}';
+    + '.djs-gate .dg-foot .dg-legal{margin:0 0 2px}'
+    /* ── 모바일 소프트 키보드 대응 ──────────────────────────────
+       .djs-gate 는 position:fixed;inset:0 이라 키보드가 올라와도 레이아웃 뷰포트에 붙어 있고,
+       맨 아래(.dg-foot)에 붙은 비밀번호 입력칸·입장 버튼이 키보드 뒤로 숨는다.
+       visualViewport 높이·오프셋에 맞춰 상자 크기를 줄이고(스크롤 허용), 키보드가 올라오면
+       상단 큰 로고·설명을 접어 입력칸과 버튼을 항상 보이는 영역 안에 둔다. */
+    + 'html.djs-locked .djs-gate{top:var(--djs-vtop,0px)!important;bottom:auto!important;'
+    + 'height:var(--djs-vh,100%)!important;overflow-y:auto;overflow-x:hidden;'
+    + '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}'
+    + 'html.djs-locked .djs-gate::-webkit-scrollbar{width:0;height:0}'
+    + '.djs-gate .dg-top{min-height:0}'
+    + '.djs-gate.is-kb{justify-content:flex-start;gap:8px;'
+    + 'padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}'
+    + '.djs-gate.is-kb .dg-top{flex:0 0 auto;justify-content:flex-start;padding-top:0}'
+    + '.djs-gate.is-kb .dg-mark{width:46px;height:46px;border-radius:15px;font-size:21px}'
+    + '.djs-gate.is-kb h1{margin-top:8px;font-size:14.5px;line-height:1.45;max-width:330px}'
+    + '.djs-gate.is-kb .dg-sub,.djs-gate.is-kb .dg-tag{display:none}'
+    + '.djs-gate.is-kb .dg-note,.djs-gate.is-kb .dg-brand{display:none}'
+    + '.djs-gate.is-kb .dg-foot{margin-top:auto}'
+    + '.djs-gate .dg-admin input:focus{outline:2px solid rgba(247,179,43,.55);outline-offset:1px}'
+    + '@media (max-height:520px){.djs-gate .dg-top{padding-top:0}'
+    + '.djs-gate .dg-mark{width:56px;height:56px;border-radius:18px;font-size:26px}'
+    + '.djs-gate h1{margin-top:12px;font-size:16px}'
+    + '.djs-gate .dg-sub{margin-top:8px;font-size:12px}'
+    + '.djs-gate .dg-tag{display:none}}';
+
+  /* ── 소프트 키보드: 게이트 상자를 visualViewport 에 맞춘다 ───────
+     키보드가 올라오면 visualViewport.height 가 줄어든다. 그 높이·오프셋을 --djs-vh/--djs-vtop
+     로 넣어 게이트 상자를 "지금 보이는 영역"으로 줄이고, 높이가 작아지면(is-kb) 상단 큰
+     설명을 접어 비밀번호 입력칸과 입장 버튼을 항상 눈에 보이게 둔다. */
+  function fitGate() {
+    var v = window.visualViewport;
+    var h = v ? v.height : window.innerHeight;
+    var top = v ? v.offsetTop : 0;
+    var st = document.documentElement.style;
+    st.setProperty('--djs-vh', Math.max(1, Math.round(h)) + 'px');
+    st.setProperty('--djs-vtop', Math.max(0, Math.round(top)) + 'px');
+    var box = document.getElementById('djsGate');
+    if (!box) return;
+    var kbOpen = !!v && h < (window.innerHeight - 120);
+    box.classList.toggle('is-kb', kbOpen || h < 430);
+  }
+  var watchBound = false;
+  function watchViewport() {
+    if (watchBound) return;
+    watchBound = true;
+    fitGate();
+    try {
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitGate);
+        window.visualViewport.addEventListener('scroll', fitGate);
+      }
+    } catch (e) {}
+    window.addEventListener('resize', fitGate);
+    window.addEventListener('orientationchange', function () { setTimeout(fitGate, 250); });
+  }
+  window.__DJS_FIT__ = fitGate;
 
   function useCss() {
     if (document.getElementById('djs-gate-css')) return;
@@ -162,6 +218,9 @@
     box.setAttribute('aria-modal', 'true');
     box.innerHTML = inner;
     document.body.appendChild(box);
+    watchViewport();
+    fitGate();
+    setTimeout(fitGate, 150);
     return box;
   }
 
@@ -179,6 +238,14 @@
     box.querySelector(btnSel).addEventListener('click', submit);
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+    /* 키보드가 올라오는 순간 입력칸이 가려지지 않게 보이는 영역 가운데로 당긴다 */
+    input.addEventListener('focus', function () {
+      fitGate();
+      setTimeout(function () {
+        try { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        catch (e) { try { input.scrollIntoView(); } catch (e2) {} }
+      }, 280);
     });
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
   }
