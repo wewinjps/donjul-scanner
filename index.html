@@ -29,11 +29,11 @@
   } catch (e) {}
 })();
 </script>
-<script src="config.js?v=3.8.5"></script>
-<script src="invite-gate.js?v=3.8.5"></script>
+<script src="config.js?v=3.8.6"></script>
+<script src="invite-gate.js?v=3.8.6"></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.8.5">
-<link rel="stylesheet" href="standalone.css?v=3.8.5">
+<link rel="stylesheet" href="styles.css?v=3.8.6">
+<link rel="stylesheet" href="standalone.css?v=3.8.6">
 </head>
 <body>
 
@@ -345,7 +345,8 @@
       <div class="sec-head">
         <span class="sec-idx">AI</span><span class="sec-title">캡틴 AI 고객센터</span>
         <span class="sec-note">내 종목 진단 · 도우미</span>
-      </div>
+        <button type="button" id="capAdmBtn" class="cap-adm-x dark" aria-label="관리자 모드" title="관리자">🔒</button>
+              </div>
 
       <div class="hp-tabs" id="helpTabs" role="tablist" aria-label="캡틴 AI 고객센터 메뉴">
         <button type="button" class="on" data-hp="diag" role="tab" aria-selected="true">🩺 내 종목 AI 진단</button>
@@ -689,9 +690,9 @@
    카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
-  document.write('<scr' + 'ipt src="bridge.js?v=3.8.5"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.8.5"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.8.5"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="bridge.js?v=3.8.6"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.8.6"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.8.6"></scr' + 'ipt>');
 })();
 </script>
 </body>

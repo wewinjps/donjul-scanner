@@ -4010,60 +4010,21 @@
     return { place: place, pinBottom: pinBottom, load: load, typeInto: typeInto, typeText: typeText, follow: function (el) { var st = anchorOf(el); if (st) apply(st); } };
   })();
 
-  /* ═════════ CCSGEN v1 · 캡틴 AI 고객센터 2모드(앱 고객센터 ⇄ 일반 AI) ═════════
+  /* ═════════ CCSGEN v2 · 캡틴 AI 고객센터 2모드(앱 고객센터 ⇄ ✨ 일반 AI) ═════════
      · 탭 1(기본) = 이 앱의 고객센터 (기존 화면 100% 그대로)
-     · 탭 2 = ✨ 일반 AI — 앱 주제와 무관한 일상·업무·번역·글쓰기·요약 질문
-     · 답변 경로: 앱 서버(api/…) → 사용자 무료 키(Gemini·Groq, 이 기기에만) → 캡틴 AI 직접 전달(prompt:)
-     · 로딩 점+% · 주루룩 타이핑 · 답변 첫 줄 스크롤은 CCSUX 를 그대로 쓴다. */
+     · 탭 2 = ✨ 일반 AI — 캡틴 AI 처럼 깔끔한 채팅 한 화면(상단 바 · 넓은 대화창 · 하단 입력창)
+     · 답변 경로(0원, 위에서부터): 앱 서버(api/…) → Gemini → Groq → OpenRouter → 무키 Pollinations
+     · 로딩 점+% · 주루룩 타이핑 · 답변 첫 줄 스크롤은 CCSUX 를 그대로 쓴다.
+     · 관리자 모드(CCADM)가 쓰는 상태·키·설정 API 도 여기서 내보낸다. */
   var CCSGEN = (function () {
     var PK = "captain_gen_provider", KK = "captain_gen_key", EK = "captain_gen_endpoint";
     var HK = "captain_gen_last", CK = "captain_gen_log";
-    var O = null, mode = "svc", view = null, logEl = null, chipEl = null, inEl = null, rows = [];
+    var GK = "mas.keys", GQ = "mas.groqKey", GE = "mas.orKey";     /* 캡틴 AI 와 같은 키 저장소 */
+    var O = null, mode = "svc", view = null, logEl = null, emptyEl = null, inEl = null, rows = [];
+
     var SYS = "당신은 한국어로 답하는 친절하고 정확한 AI 비서입니다. 일상·업무·번역·글쓰기·요약·설명 등 폭넓은 질문에 " +
       "군더더기 없이 답하세요. 모르는 것은 모른다고 말하고, 의료·법률·투자 같은 민감한 판단은 일반적인 정보로만 설명한 뒤 전문가 상담을 권하세요. " +
       "목록은 줄바꿈과 '- '로 정리하고, 답은 보통 6문장 안으로 씁니다.";
-    var D = {
-      ko: {
-        chips: ["이 문장 영어로: 오늘 회의는 3시에 시작합니다", "월 50만 원 모으는 현실적인 방법 알려 줘",
-                "면접 자기소개 30초 예시 써 줘", "긴 글 요약 잘하는 법 3가지"],
-        ph: "무엇이든 물어보세요 — 번역·요약·글쓰기·일상",
-        head: "일반 대화", body: "이 앱 주제와 상관없이 무엇이든 물어보세요. 번역·요약·글쓰기·아이디어·일상 질문 모두 됩니다.",
-        note: "0원 원칙: 무료 키는 이 기기에만 저장되고, 넣지 않으면 캡틴 AI가 대신 답해요.",
-        ask: "캡틴 AI에게 직접 묻기", keyBtn: "🔑 무료 AI 키", freeNote: "0원 · 키는 이 기기에만",
-        help: "<b>여기서 바로 답하려면 무료 AI 키 하나만 있으면 돼요.</b> (0원)<br>"
-          + "· 아래 <b>🔑 무료 AI 키</b> 를 눌러 Google Gemini 또는 Groq 무료 키를 붙여넣고 저장하세요. 키는 이 기기에만 남고 밖으로 나가지 않아요.<br>"
-          + "· 키가 없어도 괜찮아요. <b>캡틴 AI에게 직접 묻기</b> 를 누르면 방금 적은 질문이 그대로 캡틴 AI에게 전달됩니다."
-          + '<span class="ccs-gnote">※ 미니앱 안에서는 바깥 AI로 직접 나갈 수 없어, 앱 서버나 캡틴 AI 쪽으로 이어집니다.</span>',
-        noKey: "안내: 무료 키 필요", failed: "답변 실패",
-        kTitle: "무료 AI 키 연결 (0원)",
-        kDesc: "Google Gemini 또는 Groq 무료 키를 넣으면 일반 질문에 바로 답해요. 키는 이 기기 브라우저에만 저장되고 앱 서버·캡틴에 저장되지 않습니다.",
-        kLabel: "API 키", kSave: "저장", kClear: "삭제", kIssued: "발급",
-        kEmpty: "아직 키가 없어요. 키 없이도 캡틴 AI에게 전달할 수 있습니다.",
-        kSaved: "저장했어요. 이제 일반 AI 탭에 질문하면 바로 답합니다.",
-        kNeed: "키를 입력해 주세요.", kCleared: "키를 지웠어요. 캡틴 AI에게 전달하는 방식은 그대로 됩니다.",
-        stSaved: "저장됨"
-      },
-      en: {
-        chips: ["Translate to English: The meeting starts at 3 today", "Realistic ways to save 500,000 won a month",
-                "Write a 30-second interview self-introduction", "3 ways to summarize long texts well"],
-        ph: "Ask anything — translate, summarize, write, everyday questions",
-        head: "General chat", body: "Ask anything here, whatever this app is about. Translation, summaries, writing, ideas, everyday questions.",
-        note: "Zero-cost rule: a free key stays on this device only. Without a key, Captain AI answers for you.",
-        ask: "Ask Captain AI directly", keyBtn: "🔑 Free AI key", freeNote: "0 cost · key stays on this device",
-        help: "<b>To answer right here, you only need one free AI key.</b> (0 cost)<br>"
-          + "· Tap <b>🔑 Free AI key</b> below and paste a free Google Gemini or Groq key. The key stays on this device.<br>"
-          + "· No key? Tap <b>Ask Captain AI directly</b> and the question you just typed is passed to Captain AI."
-          + '<span class="ccs-gnote">※ Inside the mini-app the page cannot reach outside AI, so it goes through the app server or Captain AI.</span>',
-        noKey: "note: free key needed", failed: "no answer",
-        kTitle: "Connect a free AI key (0 cost)",
-        kDesc: "With a free Google Gemini or Groq key, general questions are answered here. The key is kept only in this browser, never on the app server or Captain.",
-        kLabel: "API key", kSave: "Save", kClear: "Delete", kIssued: "Get a key",
-        kEmpty: "No key yet. You can still pass questions to Captain AI.",
-        kSaved: "Saved. Ask in the general AI tab and it will answer right away.",
-        kNeed: "Please enter a key.", kCleared: "Key deleted. Passing questions to Captain AI still works.",
-        stSaved: "saved"
-      }
-    };
 
     function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
     function sv(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -4078,8 +4039,6 @@
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
       });
     }
-    function lang() { var l = O && O.getLang ? String(O.getLang() || "") : "ko"; return l === "ko" ? "ko" : "en"; }
-    function S(k) { return D[lang()][k]; }
     /* 답변 텍스트 → 안전한 HTML (줄바꿈·굵게·코드만) */
     function rich(s) {
       var t = esc(s);
@@ -4097,54 +4056,296 @@
       return t;
     }
 
+    /* ── 동적 설정(관리자 모드에서 이 기기에 즉시 반영) ── */
+    function keyId() {
+      if (O && O.key) return String(O.key);
+      return String((O && O.app) || "app").replace(/[^a-zA-Z0-9]/g, "").slice(0, 20).toLowerCase() || "app";
+    }
+    function cfgKey() { return "cap.cfg." + keyId(); }
+    function cfg() {
+      try {
+        var j = JSON.parse(ls(cfgKey(), "{}"));
+        return (j && typeof j === "object") ? j : {};
+      } catch (e) { return {}; }
+    }
+    function cfgSave(patch) {
+      var c = cfg();
+      if (patch && typeof patch === "object") {
+        for (var k in patch) {
+          if (!Object.prototype.hasOwnProperty.call(patch, k)) continue;
+          if (patch[k] === null || patch[k] === "") delete c[k]; else c[k] = patch[k];
+        }
+      }
+      sv(cfgKey(), JSON.stringify(c));
+      paintCfg();
+      return c;
+    }
+    function clearCfg() { sv(cfgKey(), "{}"); paintCfg(); return {}; }
+
+    function paintCfg() {
+      var c = cfg(), panel = (O && O.panel) || (O && O.host);
+      if (O && O.bar) {
+        var gb = null;
+        Array.prototype.forEach.call(O.bar.querySelectorAll("[data-ccs-mode]"), function (b) {
+          if (b.getAttribute("data-ccs-mode") === "gen") gb = b;
+        });
+        if (gb) gb.style.display = c.hideGen ? "none" : "";
+        if (c.hideGen && mode === "gen") setMode("svc");
+      }
+      if (panel) {
+        if (c.accent) { try { panel.style.setProperty("--ccs-brand", c.accent); } catch (e) {} }
+        else { try { panel.style.removeProperty("--ccs-brand"); } catch (e) {} }
+        var nid = "ccsNotice" + keyId();
+        var n = document.getElementById(nid);
+        if (c.notice) {
+          if (!n) {
+            n = el("div", "ccs-notice");
+            n.id = nid;
+            n.innerHTML = '<span class="ccs-notice-t"></span><button type="button" class="ccs-notice-x" aria-label="공지 닫기">✕</button>';
+            if (panel.firstChild) panel.insertBefore(n, panel.firstChild); else panel.appendChild(n);
+            n.querySelector(".ccs-notice-x").addEventListener("click", function () { cfgSave({ notice: "" }); });
+          }
+          var t = n.querySelector(".ccs-notice-t");
+          if (t) t.textContent = c.notice;
+        } else if (n && n.parentNode) {
+          n.parentNode.removeChild(n);
+        }
+      }
+      if (emptyEl) emptyEl.textContent = emptyText();
+      if (inEl) inEl.placeholder = phText();
+    }
+    function emptyText() {
+      var c = cfg();
+      if (c.hello) return c.hello;
+      var l = String(O && O.getLang ? O.getLang() : "ko").slice(0, 2);
+      return l === "ko" ? "무엇이든 물어보세요" : "Ask anything";
+    }
+    function phText() {
+      var l = String(O && O.getLang ? O.getLang() : "ko").slice(0, 2);
+      return l === "ko" ? "메시지를 입력하세요" : "Message";
+    }
+
+    /* ── 키 · 서버 주소 ── */
+    function keys() {
+      var gem = String(ls(GK, "") || "").trim();
+      var groq = String(ls(GQ, "") || "").trim();
+      var or = String(ls(GE, "") || "").trim();
+      var single = String(ls(KK, "") || "").trim();
+      if (single) {
+        if (/^gsk_/.test(single)) groq = groq || single;
+        else if (/^sk-or-/.test(single)) or = or || single;
+        else gem = gem || single;
+      }
+      if (O && typeof O.getKey === "function" && !gem && !groq && !or) {
+        try {
+          var k2 = String(O.getKey() || "").trim();
+          if (/^gsk_/.test(k2)) groq = k2; else if (/^sk-or-/.test(k2)) or = k2; else if (k2) gem = k2;
+        } catch (e) {}
+      }
+      return { gemini: gem, groq: groq, or: or };
+    }
+    function endpoint() {
+      var ep = "";
+      if (O && typeof O.endpoint === "function") { try { ep = String(O.endpoint() || "").trim(); } catch (e) { ep = ""; } }
+      return ep || String(ls(EK, "") || "").trim();
+    }
+    function prov() {
+      var p = String(ls(PK, "") || "");
+      if (!p && O && typeof O.getProvider === "function") { try { p = String(O.getProvider() || ""); } catch (e) {} }
+      if (!p) { var k = keys(); p = k.gemini ? "gemini" : (k.groq ? "groq" : (k.or ? "openrouter" : "gemini")); }
+      return p;
+    }
+
+    /* ── HTTP ── */
+    function post(url, body, headers, ms) {
+      var opt = { method: "POST", headers: headers || { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+      var ac = null, timer = null;
+      try { if (window.AbortController) { ac = new AbortController(); opt.signal = ac.signal; } } catch (e) {}
+      var p = fetch(url, opt);
+      if (ac) {
+        var to = ms || 30000;
+        p = Promise.race([p, new Promise(function (_, rej) {
+          timer = setTimeout(function () { try { ac.abort(); } catch (e) {} rej(new Error("timeout")); }, to);
+        })]);
+      }
+      return p.then(function (r) {
+        if (timer) clearTimeout(timer);
+        return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+      }, function (e) { if (timer) clearTimeout(timer); throw e; });
+    }
+    function errText(d) {
+      if (!d) return "";
+      var e = d.error;
+      if (e && typeof e === "object") e = e.message || e.status || JSON.stringify(e);
+      return String(e || d.message || "").slice(0, 160);
+    }
+
+    /* ── 엔진별 호출 ── */
+    function gemMax(q, brief) {
+      return brief ? 220 : 1200;
+    }
+    function sysOf(s) { return (s && String(s).trim()) ? String(s) : SYS; }
+    function geminiAsk(key, q, brief, sys) {
+      var GM = ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+      return (function go(i) {
+        var url = "https://generativelanguage.googleapis.com/v1beta/models/" + GM[i] + ":generateContent?key=" + encodeURIComponent(key);
+        return post(url, {
+          contents: [{ role: "user", parts: [{ text: q }] }],
+          systemInstruction: { parts: [{ text: sysOf(sys) }] },
+          generationConfig: { temperature: brief ? 0.2 : 0.6, maxOutputTokens: gemMax(q, brief) }
+        }, null, brief ? 15000 : 40000).then(function (r) {
+          var t = "";
+          try { (r.d.candidates[0].content.parts || []).forEach(function (p) { t += p.text || ""; }); } catch (e) {}
+          if (t) return { text: t, who: "Gemini" };
+          var msg = errText(r.d) || ("HTTP " + r.status);
+          if (i + 1 < GM.length && /no longer available|not found|NOT_FOUND|404|NOT_SUPPORTED/i.test(msg)) return go(i + 1);
+          throw new Error(msg);
+        });
+      })(0);
+    }
+    function groqAsk(key, q, brief, sys) {
+      return post("https://api.groq.com/openai/v1/chat/completions", {
+        model: "llama-3.3-70b-versatile", temperature: brief ? 0.2 : 0.6,
+        max_tokens: brief ? 220 : 1200,
+        messages: [{ role: "system", content: sysOf(sys) }, { role: "user", content: q }]
+      }, { "Content-Type": "application/json", Authorization: "Bearer " + key }, brief ? 15000 : 40000).then(function (r) {
+        var t = r.d && r.d.choices && r.d.choices[0] && r.d.choices[0].message && r.d.choices[0].message.content;
+        if (t) return { text: t, who: "Groq" };
+        throw new Error(errText(r.d) || ("HTTP " + r.status));
+      });
+    }
+    function orAsk(key, q, brief, sys) {
+      var MODELS = ["meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.2-24b-instruct:free"];
+      return (function go(i) {
+        return post("https://openrouter.ai/api/v1/chat/completions", {
+          model: MODELS[i], temperature: brief ? 0.2 : 0.6, max_tokens: brief ? 220 : 1200,
+          messages: [{ role: "system", content: sysOf(sys) }, { role: "user", content: q }]
+        }, { "Content-Type": "application/json", Authorization: "Bearer " + key }, brief ? 15000 : 40000).then(function (r) {
+          var t = r.d && r.d.choices && r.d.choices[0] && r.d.choices[0].message && r.d.choices[0].message.content;
+          if (t) return { text: t, who: "OpenRouter" };
+          var msg = errText(r.d) || ("HTTP " + r.status);
+          if (i + 1 < MODELS.length && /not found|no endpoints|404|400/i.test(msg)) return go(i + 1);
+          throw new Error(msg);
+        });
+      })(0);
+    }
+    /* 무키 폴백 — Pollinations(독일 · 가입 불필요 · IP당 45초 1회) */
+    function pollAsk(q, brief, sys) {
+      var u = "https://text.pollinations.ai/openai";
+      return post(u, {
+        model: "openai", temperature: brief ? 0.2 : 0.6,
+        messages: [{ role: "system", content: sysOf(sys) }, { role: "user", content: q }]
+      }, null, brief ? 15000 : 40000).then(function (r) {
+        var t = r.d && r.d.choices && r.d.choices[0] && r.d.choices[0].message && r.d.choices[0].message.content;
+        if (t) {
+          if (/Free limit reached|rate limit/i.test(String(t))) throw new Error("poll-limit");
+          return { text: t, who: "무료 AI" };
+        }
+        throw new Error(errText(r.d) || ("HTTP " + r.status));
+      });
+    }
+    function serverAsk(ep, q) {
+      var k = keys();
+      return post(ep, { service: O.app, mode: "general", question: q, provider: prov(), key: k.gemini || k.groq || k.or || "" }, null, 45000).then(function (r) {
+        var d = r.d || {};
+        var t = d.text || d.answer || d.reply || d.content;
+        if (t) return { text: String(t), who: d.provider || "앱 서버" };
+        throw new Error(errText(d) || ("HTTP " + r.status));
+      });
+    }
+
+    function chain() {
+      var list = [], k = keys(), ep = endpoint();
+      if (ep) list.push({ id: "server", label: "앱 서버", fn: function (q, b, s) { return serverAsk(ep, q); } });
+      if (k.gemini) list.push({ id: "gemini", label: "Gemini", fn: function (q, b, s) { return geminiAsk(k.gemini, q, b, s); } });
+      if (k.groq) list.push({ id: "groq", label: "Groq", fn: function (q, b, s) { return groqAsk(k.groq, q, b, s); } });
+      if (k.or) list.push({ id: "or", label: "OpenRouter", fn: function (q, b, s) { return orAsk(k.or, q, b, s); } });
+      list.push({ id: "poll", label: "무료 AI(무키)", fn: function (q, b, s) { return pollAsk(q, b, s); } });
+      return list;
+    }
+
+    /* 순서대로 시도하고, 첫 성공을 돌려준다. 모두 실패하면 마지막 이유를 넘긴다. */
+    function runChain(q, brief, cb, sys) {
+      var list = chain(), i = 0, last = "";
+      (function go() {
+        if (i >= list.length) { cb(null, last || "call", null); return; }
+        var e = list[i++];
+        Promise.resolve().then(function () { return e.fn(q, brief, sys); }).then(function (r) {
+          if (r && r.text) cb(clean(r.text), null, r.who || e.label);
+          else { last = "call"; go(); }
+        }).catch(function (err) {
+          last = String((err && err.message) || err || "call");
+          go();
+        });
+      })();
+    }
+
     var CSS = [
-      "#ccsGenView{display:none;flex-direction:column;min-height:0;flex:1 1 auto;overflow:hidden}",
+      "#ccsGenView{display:none;flex-direction:column;min-height:0;flex:1 1 auto;overflow:hidden;background:var(--ccs-card,var(--card,#fff))}",
       "#ccsGenView.on{display:flex}",
       ".ccs-modes{display:flex;gap:5px;padding:8px 10px 7px;background:var(--ccs-card,var(--card,#fff));border-bottom:1px solid var(--ccs-line,var(--line,#E3DAC7));flex:0 0 auto}",
       ".ccs-modes button{flex:1 1 0;min-width:0;height:33px;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,var(--paper-2,#F7F3E9)));color:var(--ccs-ink,var(--ink,#14211B));border-radius:10px;font-family:inherit;font-size:11.5px;font-weight:800;line-height:1;cursor:pointer;margin:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}",
       ".ccs-modes button.on{background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff);border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.10)}",
       ".ccs-modes button:active{transform:translateY(1px)}",
       ".ccs-gm .ccs-tabs,.ccs-gm .ccs-view,.ccs-gm .ccs-chips,.ccs-gm .ccs-form,"
-        + ".ccs-gm #ccsForm,.ccs-gm #ccsBody,.ccs-gm .ccs-inrow,.ccs-gm #ccsChips,.ccs-gm #ccsSettings{display:none!important}",
-      ".ccs-genlog{flex:1 1 auto;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:9px;min-height:96px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
-      ".ccs-genchips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 6px;flex:0 0 auto}",
-      ".ccs-genchips:empty{display:none}",
-      ".ccs-genchips button{border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-chip,var(--mint,#E8F0EA));color:var(--ccs-ink,var(--ink,#14211B));border-radius:999px;padding:6px 10px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;line-height:1.25;max-width:100%;text-align:left;margin:0}",
-      ".ccs-genform{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
-      ".ccs-genform input{flex:1;min-width:0;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:11px;padding:9px 11px;font-family:inherit;font-size:12.5px;outline:none;margin:0;-webkit-appearance:none}",
-      ".ccs-genform input:focus{border-color:var(--ccs-brand,var(--teal-d,#0A5B55))}",
-      ".ccs-genform button{flex:0 0 auto;width:38px;height:36px;border:0;border-radius:11px;background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff);font-size:15px;font-weight:800;cursor:pointer;margin:0;padding:0;line-height:1}",
-      ".ccs-genfoot{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:0 12px calc(9px + env(safe-area-inset-bottom));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto;font-size:10.5px;color:var(--ccs-mut,var(--muted,#5B675F))}",
-      ".ccs-genfoot a,.ccs-genfoot button{font-family:inherit;font-size:10.5px;color:var(--ccs-brand,var(--teal-d,#0A5B55));background:none;border:0;padding:2px 0;margin:0;cursor:pointer;text-decoration:underline;line-height:1.4}",
-      ".ccs-genfoot span{opacity:.7}",
-      ".ccs-genkey{display:none;padding:11px 12px;border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto;max-height:52vh;overflow-y:auto}",
-      ".ccs-genkey.on{display:block}",
-      ".ccs-genkey h4{margin:0 0 4px;font-size:12px;font-weight:800;color:var(--ccs-ink,var(--ink,#14211B))}",
-      ".ccs-genkey p{margin:0 0 8px;font-size:10.7px;line-height:1.55;color:var(--ccs-mut,var(--muted,#5B675F))}",
-      ".ccs-genprov{display:flex;gap:6px;margin:0 0 8px}",
-      ".ccs-genprov button{flex:1;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;padding:7px 6px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;margin:0}",
-      ".ccs-genprov button.on{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);border-color:transparent}",
-      ".ccs-genkey label{display:block;font-size:10.5px;font-weight:800;color:var(--ccs-ink,var(--ink,#14211B));margin:0 0 3px}",
-      ".ccs-genkey input{width:100%;border:1px solid var(--ccs-line,var(--line,#E3DAC7));border-radius:9px;padding:8px 9px;font-family:inherit;font-size:11.5px;background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));margin:0 0 8px;-webkit-appearance:none}",
-      ".ccs-genacts{display:flex;gap:6px}",
-      ".ccs-genacts button{flex:1;border:0;border-radius:9px;padding:8px 6px;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;margin:0}",
-      ".ccs-genacts .s{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff)}",
-      ".ccs-genacts .c{background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border:1px solid var(--ccs-line,var(--line,#E3DAC7))}",
-      ".ccs-genstatus{margin-top:7px;font-size:10.5px;line-height:1.5;color:var(--ccs-mut,var(--muted,#5B675F))}",
+        + ".ccs-gm #ccsForm,.ccs-gm #ccsBody,.ccs-gm .ccs-inrow,.ccs-gm #ccsChips,.ccs-gm #ccsSettings,"
+        + ".ccs-gm .ccs-foot{display:none!important}",
+      /* 넓은 대화창 — 떠 있는 패널일 때만 화면을 크게 쓴다 */
+      ".ccs-gm.tall{height:min(88vh,780px);max-height:calc(100vh - 16px)}",
+      /* ── 상단 바 ── */
+      ".ccs-gtop{display:flex;align-items:center;gap:6px;height:46px;padding:0 8px 0 13px;border-bottom:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
+      ".ccs-gtop b{font-size:13.5px;font-weight:800;letter-spacing:-.02em;color:var(--ccs-ink,var(--ink,#14211B));white-space:nowrap}",
+      ".ccs-gtop i{flex:1 1 auto;min-width:0;font-style:normal;font-size:10.5px;color:var(--ccs-mut,var(--muted,#5B675F));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:2px}",
+      ".ccs-gico{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:10px;background:none;color:var(--ccs-mut,var(--muted,#5B675F));font-size:15px;line-height:1;cursor:pointer;margin:0;padding:0;display:grid;place-items:center}",
+      ".ccs-gico:active{background:var(--ccs-soft,var(--surface-2,#F7F3E9))}",
+      ".ccs-gico.on{color:var(--ccs-brand,var(--teal-d,#0A5B55))}",
+      /* ── 대화창 ── */
+      ".ccs-genlog{flex:1 1 auto;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:14px;min-height:120px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
+      ".ccs-gempty{flex:1 1 auto;display:grid;place-items:center;padding:0 0 8vh;font-size:14px;font-weight:700;color:var(--ccs-mut,var(--muted,#5B675F));opacity:.62;text-align:center}",
       ".ccs-genmsg{display:flex;max-width:100%;flex:0 0 auto}",
       ".ccs-genmsg.me{justify-content:flex-end}",
-      ".ccs-genbub{max-width:calc(100% - 6px);padding:9px 11px;border-radius:13px;font-size:12.4px;line-height:1.62;word-break:keep-all;overflow-wrap:anywhere;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-bottom-left-radius:4px}",
-      ".ccs-genmsg.me .ccs-genbub{background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff);border-color:transparent;border-bottom-left-radius:13px;border-bottom-right-radius:4px}",
+      ".ccs-genbub{max-width:100%;padding:0 1px;font-size:13px;line-height:1.72;word-break:keep-all;overflow-wrap:anywhere;color:var(--ccs-ink,var(--ink,#14211B));background:none;border:0}",
+      ".ccs-genmsg.ai .ccs-genbub{max-width:100%}",
+      ".ccs-genmsg.me .ccs-genbub{max-width:min(84%,320px);padding:9px 13px;border-radius:17px;border-bottom-right-radius:6px;background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff)}",
       ".ccs-genbub b{font-weight:800}",
-      ".ccs-genbub code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:rgba(127,127,127,.18);border-radius:4px;padding:0 3px}",
-      ".ccs-genbub .ccs-gnote{display:block;margin-top:7px;font-size:10.6px;color:var(--ccs-mut,var(--muted,#5B675F));line-height:1.5}",
+      ".ccs-genbub code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:rgba(127,127,127,.16);border-radius:4px;padding:1px 4px}",
+      ".ccs-genbub .ccs-gnote{display:block;margin-top:8px;font-size:11px;color:var(--ccs-mut,var(--muted,#5B675F));line-height:1.55}",
+      ".ccs-genbub a{color:var(--ccs-brand,var(--teal-d,#0A5B55));font-weight:800;text-decoration:underline}",
+      ".ccs-genbub .ccs-gact{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}",
+      ".ccs-genbub .ccs-gact button,.ccs-genbub .ccs-gact a{flex:0 0 auto;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;padding:6px 10px;font-family:inherit;font-size:11px;font-weight:800;text-decoration:none;cursor:pointer;margin:0;line-height:1.2}",
+      ".ccs-genbub .ccs-gact .p{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);border-color:transparent}",
+      /* ── 입력창 ── */
+      ".ccs-genform{display:flex;gap:7px;align-items:flex-end;padding:9px 11px calc(11px + env(safe-area-inset-bottom));border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
+      ".ccs-genform input{flex:1;min-width:0;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:19px;padding:11px 14px;font-family:inherit;font-size:13px;line-height:1.3;outline:none;margin:0;-webkit-appearance:none}",
+      ".ccs-genform input:focus{border-color:var(--ccs-brand,var(--teal-d,#0A5B55));background:var(--ccs-card,var(--card,#fff))}",
+      ".ccs-genform button{flex:0 0 auto;width:38px;height:38px;border:0;border-radius:50%;background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff);font-size:16px;font-weight:800;cursor:pointer;margin:0;padding:0;line-height:1}",
+      /* ── 무료 키 시트 ── */
+      ".ccs-genkey{display:none;padding:12px 13px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto;max-height:56vh;overflow-y:auto}",
+      ".ccs-genkey.on{display:block}",
+      ".ccs-genkey h4{margin:0 0 5px;font-size:12.5px;font-weight:800;color:var(--ccs-ink,var(--ink,#14211B))}",
+      ".ccs-genkey p{margin:0 0 9px;font-size:10.8px;line-height:1.55;color:var(--ccs-mut,var(--muted,#5B675F))}",
+      ".ccs-genprov{display:flex;gap:6px;margin:0 0 9px}",
+      ".ccs-genprov button{flex:1;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;padding:7px 4px;font-family:inherit;font-size:10.6px;font-weight:800;cursor:pointer;margin:0}",
+      ".ccs-genprov button.on{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);border-color:transparent}",
+      ".ccs-genkey input{width:100%;border:1px solid var(--ccs-line,var(--line,#E3DAC7));border-radius:10px;padding:9px 10px;font-family:inherit;font-size:12px;background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));margin:0 0 8px;-webkit-appearance:none}",
+      ".ccs-genacts{display:flex;gap:6px}",
+      ".ccs-genacts button{flex:1;border:0;border-radius:9px;padding:9px 6px;font-family:inherit;font-size:11.8px;font-weight:800;cursor:pointer;margin:0}",
+      ".ccs-genacts .s{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff)}",
+      ".ccs-genacts .c{background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border:1px solid var(--ccs-line,var(--line,#E3DAC7))}",
+      ".ccs-genstatus{margin-top:7px;font-size:10.8px;line-height:1.5;color:var(--ccs-mut,var(--muted,#5B675F))}",
+      ".ccs-gask{padding:0 13px 9px;font-size:10.5px;text-align:right;background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
+      ".ccs-gask a{color:var(--ccs-brand,var(--teal-d,#0A5B55));text-decoration:none;font-weight:700}",
+      /* ── 공지 배너(관리자 동적 설정) ── */
+      ".ccs-notice{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);font-size:11.5px;line-height:1.45;flex:0 0 auto}",
+      ".ccs-notice-t{flex:1;min-width:0;font-weight:700}",
+      ".ccs-notice-x{flex:0 0 auto;width:24px;height:24px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:inherit;font-size:12px;cursor:pointer;margin:0;padding:0;line-height:1}",
       "@media(prefers-reduced-motion:reduce){.ccs-modes button:active{transform:none}}"
     ].join("");
 
     function inject() {
-      if (document.getElementById("ccsGenCss")) return;
+      if (document.getElementById("ccsGenCss2b")) return;
       var st = document.createElement("style");
-      st.id = "ccsGenCss"; st.textContent = CSS;
+      st.id = "ccsGenCss2b"; st.textContent = CSS;
       (document.head || document.documentElement).appendChild(st);
     }
 
@@ -4154,6 +4355,7 @@
       sv(CK, JSON.stringify(keep));
     }
     function row(who, html) {
+      if (emptyEl && emptyEl.parentNode) { emptyEl.parentNode.removeChild(emptyEl); emptyEl = null; }
       var r = el("div", "ccs-genmsg " + (who === "me" ? "me" : "ai"));
       var b = el("div", "ccs-genbub");
       if (who === "me") b.textContent = html; else b.innerHTML = html;
@@ -4162,18 +4364,16 @@
       if (who === "me") CCSUX.pinBottom(logEl); else CCSUX.place(logEl, r);
       return b;
     }
-    function welcome() {
-      if (rows.length) return;
-      var html = "<b>" + esc(O.app) + " · " + esc(S("head")) + "</b><br>" + esc(S("body")) +
-        '<span class="ccs-gnote">' + esc(S("note")) + "</span>";
-      row("ai", html);
-      rows.push({ role: "ai", text: O.app + " · " + S("head") + " — " + S("body") });
-      saveLog();
+    function emptyState() {
+      if (!logEl || logEl.children.length) return;
+      emptyEl = el("div", "ccs-gempty");
+      emptyEl.textContent = emptyText();
+      logEl.appendChild(emptyEl);
     }
     function recap() {
       logEl.innerHTML = "";
-      if (!rows.length) { welcome(); return; }
-      if (rows.some(function (m) { return m.role === "me"; }) && chipEl) chipEl.style.display = "none";
+      emptyEl = null;
+      if (!rows.length) { emptyState(); return; }
       rows.forEach(function (m) {
         var r = el("div", "ccs-genmsg " + (m.role === "me" ? "me" : "ai"));
         var b = el("div", "ccs-genbub");
@@ -4183,80 +4383,20 @@
       CCSUX.pinBottom(logEl);
     }
 
-    /* ── 무료 키 · 앱 서버로 실제 답 받기 ── */
-    function askModel(q, done) {
-      var ep = "";
-      if (O && typeof O.endpoint === "function") { try { ep = String(O.endpoint() || "").trim(); } catch (e) { ep = ""; } }
-      if (!ep) ep = String(ls(EK, "") || "").trim();
-      var key = String(ls(KK, "") || "").trim();
-      if (!key && O && typeof O.getKey === "function") { try { key = String(O.getKey() || "").trim(); } catch (e) {} }
-      var prov = String(ls(PK, "") || "");
-      if (!prov && O && typeof O.getProvider === "function") { try { prov = String(O.getProvider() || ""); } catch (e) {} }
-      if (!prov) prov = "gemini";
-      function ok(txt, who) { done(clean(txt), null, who || "AI"); }
-      function bad(why) { done(null, why); }
-
-      if (ep) {
-        var body = { service: O.app, mode: "general", question: q, provider: prov, key: key };
-        fetch(ep, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-          .then(function (x) {
-            var d = x.d || {};
-            var t = d.text || d.answer || d.reply || d.content;
-            if (t) { ok(String(t), d.provider || "AI"); return; }
-            bad((d && d.error) || "server");
-          }).catch(function () { bad("server"); });
-        return;
-      }
-      if (!key) { bad("nokey"); return; }
-      if (prov === "groq" || /^gsk_/.test(key)) {
-        fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-          body: JSON.stringify({
-            model: "llama-3.3-70b-versatile", temperature: 0.6, max_tokens: 1200,
-            messages: [{ role: "system", content: SYS }, { role: "user", content: q }]
-          })
-        }).then(function (r) { return r.json(); }).then(function (d) {
-          var t = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
-          if (t) { ok(t, "Groq"); return; }
-          var e = d && d.error && (d.error.message || d.error);
-          bad(e ? String(e).slice(0, 120) : "call");
-        }).catch(function () { bad("net"); });
-        return;
-      }
-      /* 무료 등급 모델명이 자주 바뀐다 — 최신 flash-lite 부터, 없으면 다음 모델로 */
-      var GM = ["gemini-flash-lite-latest", "gemini-2.5-flash"];
-      (function gem(i) {
-        fetch("https://generativelanguage.googleapis.com/v1beta/models/" + GM[i] + ":generateContent?key=" + encodeURIComponent(key), {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: q }] }],
-            systemInstruction: { parts: [{ text: SYS }] },
-            generationConfig: { temperature: 0.6, maxOutputTokens: 1200 }
-          })
-        }).then(function (r) { return r.json(); }).then(function (d) {
-          var t = "";
-          try { (d.candidates[0].content.parts || []).forEach(function (p) { t += p.text || ""; }); } catch (e) {}
-          if (t) { ok(t, "Gemini"); return; }
-          var e = d && d.error && (d.error.message || d.error);
-          var msg = e ? String(e) : "call";
-          if (i + 1 < GM.length && /no longer available|not found|NOT_FOUND|404/i.test(msg)) { gem(i + 1); return; }
-          bad(msg.slice(0, 120));
-        }).catch(function () { bad("net"); });
-      })(0);
-    }
-
     function failHTML(why) {
-      var ko = lang() === "ko";
-      var tip = (why === "nokey") ? (ko ? "" :
-          "You need a free AI key to answer here.")
-        : (why === "net") ? (ko ? "네트워크가 막혀 있어요(미니앱은 바깥 AI로 직접 나갈 수 없습니다)." : "The network is blocked here (a mini-app cannot reach outside AI).")
-        : (why === "call" || why === "server") ? (ko ? "AI가 잠시 응답하지 않았어요." : "The AI did not answer this time.")
-        : (ko ? "AI 키를 확인해 주세요." : "Please check your AI key.");
-      return "<b>" + (ko ? "답을 받지 못했어요." : "No answer came back.") + "</b> " + esc(tip) +
-        "<br>· " + S("keyBtn") + (ko ? " 에서 키를 확인하거나" : " to check the key, or") +
-        "<br>· " + S("ask") + (ko ? " 로 방금 질문을 그대로 보내 주세요." : " to pass this question along.") +
+      var l = String(O && O.getLang ? O.getLang() : "ko").slice(0, 2), ko = (l === "ko");
+      if (why === "poll-limit" || why === "rate") {
+        return "<b>" + (ko ? "무료 AI가 잠시 쉬고 있어요." : "The free AI is resting.") + "</b><br>" +
+          (ko ? "무료(무키) 엔진은 IP당 45초에 1번만 답해요. 잠시 뒤 다시 보내거나, 무료 키를 넣으면 바로 답해요."
+              : "The keyless engine answers once per 45 seconds. Try again shortly, or add a free key.") +
+          '<div class="ccs-gact"><button type="button" data-g="key">' + (ko ? "🔑 무료 키 넣기" : "🔑 Free key") + "</button></div>";
+      }
+      return "<b>" + (ko ? "여기서는 바로 답을 받지 못했어요." : "No answer came back here.") + "</b><br>" +
+        (ko ? "무료 키를 넣으면 이 화면에서 바로 답하고, 키가 없으면 캡틴 AI가 대신 답해요."
+            : "With a free key this screen answers directly. Without one, Captain AI answers for you.") +
+        '<div class="ccs-gact"><button type="button" data-g="key">' + (ko ? "🔑 무료 키 넣기" : "🔑 Free key") + "</button>" +
+        '<a class="p" href="prompt:' + esc(O.app) + ' 일반 AI 탭 질문이에요. 앱에 저장된 마지막 질문(' + esc(String(ls(HK, "") || "").slice(0, 60)) +
+        ')을 확인해서 답해 주세요.">' + (ko ? "캡틴 AI에게 묻기" : "Ask Captain AI") + "</a></div>" +
         '<span class="ccs-gnote">' + esc(String(why || "").slice(0, 90)) + "</span>";
     }
 
@@ -4268,64 +4408,75 @@
       row("me", q);
       rows.push({ role: "me", text: q });
       sv(HK, q);
-      if (chipEl) chipEl.style.display = "none";
       var bub = row("ai", "");
       var load = CCSUX.load(bub);
-      askModel(q, function (txt, why) {
+      runChain(q, false, function (txt, why, who) {
         load.stop(function () {
           if (txt) {
             rows.push({ role: "ai", text: txt });
             CCSUX.typeText(bub, txt, function () { saveLog(); });
-          } else if (why === "nokey") {
-            bub.innerHTML = S("help");
-            rows.push({ role: "ai", text: "(" + S("noKey") + ")" });
-            saveLog();
           } else {
             bub.innerHTML = failHTML(why);
-            rows.push({ role: "ai", text: "(" + S("failed") + ": " + why + ")" });
+            rows.push({ role: "ai", text: "(답변 없음: " + why + ")" });
             saveLog();
           }
         });
       });
     }
 
-    /* ── 무료 키 패널 ── */
-    function keyPanel(host) {
+    /* ── 무료 키 시트 ── */
+    function keyPanel(host, onClose) {
       var box = el("div", "ccs-genkey");
+      var ko = true;
       box.innerHTML =
-        "<h4>" + S("kTitle") + "</h4><p>" + S("kDesc") + "</p>" +
-        '<div class="ccs-genprov"><button type="button" data-prov="gemini" class="on">Google Gemini</button>' +
-        '<button type="button" data-prov="groq">Groq</button></div>' +
-        '<label for="ccsGenKeyIn">' + S("kLabel") + "</label>" +
-        '<input id="ccsGenKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="AIza… / gsk_…">' +
-        '<div class="ccs-genacts"><button type="button" class="s" data-act="save">' + S("kSave") + "</button>" +
-        '<button type="button" class="c" data-act="clear">' + S("kClear") + "</button></div>" +
+        "<h4>🔑 무료 AI 키 (0원)</h4><p>Google Gemini · Groq · OpenRouter 무료 키를 넣으면 이 화면에서 바로 답해요. 키는 이 기기에만 저장되고 서버·캡틴에 보내지 않아요. 키가 없으면 무키 무료 엔진이 답합니다.</p>" +
+        '<div class="ccs-genprov"><button type="button" data-prov="gemini" class="on">Gemini</button>' +
+        '<button type="button" data-prov="groq">Groq</button><button type="button" data-prov="or">OpenRouter</button></div>' +
+        '<input id="ccsGenKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="AIza… / gsk_… / sk-or-…">' +
+        '<div class="ccs-genacts"><button type="button" class="s" data-act="save">저장</button>' +
+        '<button type="button" class="c" data-act="clear">삭제</button></div>' +
         '<div class="ccs-genstatus"></div>' +
-        '<p style="margin-top:8px">' + S("kIssued") + ': <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Gemini</a> · ' +
-        '<a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a></p>';
+        '<p style="margin-top:9px">발급: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Gemini</a> · ' +
+        '<a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a> · ' +
+        '<a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a></p>';
       host.appendChild(box);
       var st = box.querySelector(".ccs-genstatus");
       var kIn = box.querySelector("#ccsGenKeyIn");
       function paint() {
-        var prov = ls(PK, "gemini");
+        var p = prov();
         Array.prototype.forEach.call(box.querySelectorAll("[data-prov]"), function (b) {
-          b.classList.toggle("on", b.getAttribute("data-prov") === prov);
+          var mine = b.getAttribute("data-prov");
+          var on = (p === "or") ? mine === "or" : mine === p;
+          b.classList.toggle("on", on);
         });
-        kIn.value = ls(KK, "");
-        st.textContent = ls(KK, "") ? (S("stSaved") + " · " + (prov === "groq" ? "Groq" : "Gemini")) : S("kEmpty");
+        var k = keys();
+        kIn.value = (p === "groq") ? k.groq : (p === "or" ? k.or : k.gemini);
+        kIn.placeholder = (p === "groq") ? "gsk_…" : (p === "or" ? "sk-or-…" : "AIza…");
+        var has = kIn.value;
+        st.textContent = has ? ("저장됨 · " + (p === "or" ? "OpenRouter" : p === "groq" ? "Groq" : "Gemini") +
+          " · 무키 엔진도 준비됨") : "아직 키가 없어요 · 지금은 무키 무료 엔진이 답합니다.";
       }
       Array.prototype.forEach.call(box.querySelectorAll("[data-prov]"), function (b) {
         b.addEventListener("click", function () { sv(PK, b.getAttribute("data-prov")); paint(); });
       });
       box.querySelector('[data-act="save"]').addEventListener("click", function () {
         var v = String(kIn.value || "").trim();
-        if (!v) { st.textContent = S("kNeed"); return; }
-        if (/^gsk_/.test(v)) sv(PK, "groq");
-        else if (/^AIza/.test(v)) sv(PK, "gemini");
-        sv(KK, v); paint(); st.textContent = S("kSaved");
+        if (!v) { st.textContent = "키를 입력해 주세요."; return; }
+        var p = prov();
+        if (/^gsk_/.test(v)) { sv(GQ, v); sv(PK, "groq"); }
+        else if (/^sk-or-/.test(v)) { sv(GE, v); sv(PK, "or"); }
+        else { sv(GK, v); sv(PK, "gemini"); }
+        sv(KK, v);
+        paint();
+        st.textContent = "저장했어요. 이제 질문하면 바로 답합니다.";
+        if (O && O.onKey) { try { O.onKey(v); } catch (e) {} }
       });
       box.querySelector('[data-act="clear"]').addEventListener("click", function () {
-        sv(KK, ""); kIn.value = ""; paint(); st.textContent = S("kCleared");
+        var p = prov();
+        if (p === "groq") sv(GQ, ""); else if (p === "or") sv(GE, ""); else sv(GK, "");
+        sv(KK, "");
+        kIn.value = ""; paint();
+        st.textContent = "지웠어요. 무키 무료 엔진으로 답합니다.";
       });
       paint();
       return box;
@@ -4338,53 +4489,59 @@
       view.id = "ccsGenView";
       view.setAttribute("role", "tabpanel");
       view.setAttribute("aria-label", "General AI");
+
+      /* 상단 바 — 캡틴 AI 와 같은 한 줄 */
+      var top = el("div", "ccs-gtop");
+      top.innerHTML = "<b>🛡️ 일반 AI</b><i>" + esc(O.app) + "</i>" +
+        '<button type="button" class="ccs-gico" id="ccsGenKeyBtn" aria-label="무료 AI 키" title="무료 AI 키">🔑</button>' +
+        '<button type="button" class="ccs-gico" id="ccsGenNew" aria-label="새 대화" title="새 대화">⟳</button>';
+
       logEl = el("div", "ccs-genlog");
       logEl.setAttribute("role", "log");
       logEl.setAttribute("aria-live", "polite");
-      chipEl = el("div", "ccs-genchips");
+
       var form = el("form", "ccs-genform");
       form.autocomplete = "off";
       inEl = el("input", "");
       inEl.type = "text";
       inEl.maxLength = 600;
       inEl.id = "ccsGenInput";
-      inEl.setAttribute("aria-label", "General AI question");
+      inEl.setAttribute("aria-label", "일반 AI 질문");
       inEl.setAttribute("enterkeyhint", "send");
-      inEl.placeholder = S("ph");
+      inEl.placeholder = phText();
       var send = el("button", "");
       send.type = "submit";
-      send.setAttribute("aria-label", "Send");
+      send.setAttribute("aria-label", "보내기");
       send.textContent = "↑";
       form.appendChild(inEl); form.appendChild(send);
-      var foot = el("div", "ccs-genfoot");
-      foot.innerHTML =
-        '<a id="ccsGenPrompt" href="prompt:' + esc(O.app) + ' 일반 AI 탭 질문이에요. 앱에 저장된 마지막 질문과 대화를 확인해서 답해 주세요.">' + S("ask") + "</a>" +
-        '<span>·</span><button type="button" id="ccsGenKeyBtn" aria-expanded="false">' + S("keyBtn") + "</button>" +
-        '<span>·</span><span>' + S("freeNote") + "</span>";
+
+      view.appendChild(top);
       view.appendChild(logEl);
-      view.appendChild(chipEl);
       view.appendChild(form);
-      view.appendChild(foot);
       host.appendChild(view);
       var kpanel = keyPanel(view);
 
-      S("chips").forEach(function (label) {
-        var b = el("button", "");
-        b.type = "button"; b.textContent = label;
-        b.addEventListener("click", function () { ask(label); });
-        chipEl.appendChild(b);
-      });
-
       form.addEventListener("submit", function (e) { e.preventDefault(); ask(null); });
-      var promptA = foot.querySelector("#ccsGenPrompt");
-      if (promptA) promptA.addEventListener("click", function () {
-        if (inEl && inEl.value.trim()) sv(HK, inEl.value.trim());
-        saveLog();
-      });
-      foot.querySelector("#ccsGenKeyBtn").addEventListener("click", function () {
+      top.querySelector("#ccsGenKeyBtn").addEventListener("click", function () {
         var on = kpanel.classList.toggle("on");
-        this.setAttribute("aria-expanded", on ? "true" : "false");
-        if (on) { try { kpanel.querySelector("#ccsGenKeyIn").focus({ preventScroll: true }); } catch (e) {} }
+        this.classList.toggle("on", on);
+        if (on) { try { kpFocus(kpanel); } catch (e) {} }
+      });
+      function kpFocus(k) { var i2 = k.querySelector("#ccsGenKeyIn"); if (i2 && i2.focus) i2.focus({ preventScroll: true }); }
+      top.querySelector("#ccsGenNew").addEventListener("click", function () {
+        rows = [];
+        saveLog();
+        sv(HK, "");
+        logEl.innerHTML = "";
+        emptyEl = null;
+        emptyState();
+      });
+      logEl.addEventListener("click", function (e) {
+        var t = e.target;
+        if (t && t.getAttribute && t.getAttribute("data-g") === "key") {
+          kpanel.classList.add("on");
+          top.querySelector("#ccsGenKeyBtn").classList.add("on");
+        }
       });
 
       try {
@@ -4392,10 +4549,12 @@
         if (Object.prototype.toString.call(saved) === "[object Array]") rows = saved.slice(-20);
       } catch (e) { rows = []; }
       logEl.innerHTML = "";
-      if (rows.length) recap();
+      recap();
     }
 
     function setMode(m) {
+      var c = cfg();
+      if (m === "gen" && c.hideGen) m = "svc";
       mode = (m === "gen") ? "gen" : "svc";
       if (O.bar) {
         Array.prototype.forEach.call(O.bar.querySelectorAll("[data-ccs-mode]"), function (b) {
@@ -4404,24 +4563,38 @@
           b.setAttribute("aria-selected", on ? "true" : "false");
         });
       }
-      if (O.panel) O.panel.classList.toggle("ccs-gm", mode === "gen");
+      var panel = O.panel || O.host;
+      if (panel) {
+        panel.classList.toggle("ccs-gm", mode === "gen");
+        if (O.tall) {
+          panel.classList.toggle("tall", mode === "gen");
+          /* 떠 있는 패널은 일반 AI·관리자 화면에서 화면을 크게 쓴다 (캡틴 AI 와 같은 넓이) */
+          if (mode === "gen") {
+            panel.style.height = "min(88vh,780px)";
+            panel.style.maxHeight = "calc(100vh - 16px)";
+          } else if (!panel.classList.contains("adm-open")) {
+            panel.style.height = "";
+            panel.style.maxHeight = "";
+          }
+        }
+      }
       if (view) view.classList.toggle("on", mode === "gen");
       if (mode === "gen") {
-        if (!rows.length) { logEl.innerHTML = ""; welcome(); }
+        if (logEl && !logEl.children.length) emptyState();
         CCSUX.pinBottom(logEl);
         setTimeout(function () { try { inEl.focus({ preventScroll: true }); } catch (e) {} }, 70);
       }
     }
 
-    /* O = {app, host, bar, getLang(), scrub(text)} */
+    /* O = {app, key, host, bar, panel, tall, getLang(), scrub(text), endpoint(), getKey(), getProvider()} */
     function init(o) {
       O = o || {};
       O.app = O.app || "캡틴 AI";
       O.host = O.host || document.querySelector("#ccsPanel");
       O.panel = o.panel || O.host;
-      if (O.hideCss && !document.getElementById("ccsGenCss2")) {
+      if (O.hideCss && !document.getElementById("ccsGenCss3")) {
         var st2 = document.createElement("style");
-        st2.id = "ccsGenCss2"; st2.textContent = O.hideCss;
+        st2.id = "ccsGenCss3"; st2.textContent = O.hideCss;
         (document.head || document.documentElement).appendChild(st2);
       }
       build();
@@ -4430,6 +4603,7 @@
           b.addEventListener("click", function () { setMode(b.getAttribute("data-ccs-mode")); });
         });
       }
+      paintCfg();
       setMode("svc");
     }
 
@@ -4438,13 +4612,723 @@
       if (!O || !view || !view.parentNode) return;
       var wasGen = (mode === "gen");
       try { view.parentNode.removeChild(view); } catch (e) {}
-      view = null; logEl = null; chipEl = null; inEl = null; rows = rows || [];
+      view = null; logEl = null; emptyEl = null; inEl = null; rows = rows || [];
       build();
+      paintCfg();
       setMode(wasGen ? "gen" : "svc");
     }
 
-    return { init: init, relabel: relabel, mode: function () { return mode; }, setMode: setMode, ask: ask };
+    return {
+      init: init, relabel: relabel, mode: function () { return mode; }, setMode: setMode, ask: ask,
+      cfg: cfg, cfgSave: cfgSave, clearCfg: clearCfg, paint: paintCfg, keyId: keyId,
+      keys: keys, endpoint: endpoint, provider: prov, scrub: clean,
+      app: function () { return (O && O.app) || ""; },
+      /* 관리자 모드에서 쓰는 API */
+      ai: function (q, cb) { runChain(q, false, cb); },
+      aiRaw: function (sys, q, cb) { runChain(q, false, cb, sys); },
+      ping: function (which, cb) {
+        var k = keys(), t0 = Date.now();
+        var job;
+        if (which === "gemini") job = k.gemini ? geminiAsk(k.gemini, "핑. '정상' 한 단어만 답해.", true) : Promise.reject(new Error("키 없음"));
+        else if (which === "groq") job = k.groq ? groqAsk(k.groq, "핑. '정상' 한 단어만 답해.", true) : Promise.reject(new Error("키 없음"));
+        else if (which === "or") job = k.or ? orAsk(k.or, "핑. '정상' 한 단어만 답해.", true) : Promise.reject(new Error("키 없음"));
+        else if (which === "server") job = endpoint() ? serverAsk(endpoint(), "핑") : Promise.reject(new Error("서버 없음"));
+        else job = pollAsk("핑. '정상' 한 단어만 답해.", true);
+        job.then(function (r) {
+          cb({ ok: true, ms: Date.now() - t0, model: r.who || which, text: String(r.text || "").slice(0, 40) });
+        }).catch(function (e) {
+          cb({ ok: false, ms: Date.now() - t0, model: which, error: String((e && e.message) || e).slice(0, 120) });
+        });
+      }
+    };
   })();
+
+  /* ═════════ CCADM v1 · 관리자 모드(비밀번호 100458 · SHA-256 비교) ═════════
+     · 고객센터 헤더의 작은 🔒 로만 들어간다. 일반 화면에는 관리자 기능이 만들어지지 않는다.
+     · ① 캡틴 AI 실시간 명령·제어  ② 실시간 앱 업데이트(동적 설정 즉시 반영 · 패치안 · GitHub 커밋 · 피클 인계)
+      ③ 무료 AI 키 설정·점검 (mas.keys / mas.groqKey / mas.orKey 공유 · 무료 엔진 자동 점검)
+     · 비밀번호는 평문 대신 SHA-256 해시로만 비교한다. 키·토큰은 이 기기에만 저장한다. */
+  var CCADM = (function () {
+    var HASH = "9eb27379068c60194706ad321441a31c6d0a5afe36c8083fabe94a7ca0efa747"; /* sha256("100458") */
+    var A = null, G = null, opened = false, view = null, gate = null, tab = "ctl";
+    var PATK = "cap.gh.pat";
+
+    var $ = function (s, r) { return (r || document).querySelector(s); };
+    var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+    function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+    function sv(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function el(tag, cls, html) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (html != null) n.innerHTML = html;
+      return n;
+    }
+
+    /* ── SHA-256 (평문 비밀번호를 코드에 두지 않는다) ── */
+    function sha256(ascii) {
+      function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+      var mathPow = Math.pow, maxWord = mathPow(2, 32), result = "", words = [], asciiBitLength = ascii.length * 8;
+      var hash = sha256.h = sha256.h || [], k = sha256.k = sha256.k || [], primeCounter = k.length;
+      var isComposite = {};
+      for (var candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (var i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += "\x80";
+      while (ascii.length % 64 - 56) ascii += "\x00";
+      for (i = 0; i < ascii.length; i++) {
+        var j = ascii.charCodeAt(i);
+        if (j >> 8) return "";
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words.length] = ((asciiBitLength / maxWord) | 0);
+      words[words.length] = (asciiBitLength);
+      for (j = 0; j < words.length;) {
+        var w = words.slice(j, j += 16), oldHash = hash;
+        hash = hash.slice(0, 8);
+        for (i = 0; i < 64; i++) {
+          var w15 = w[i - 15], w2 = w[i - 2];
+          var a = hash[0], e = hash[4];
+          var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+            (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] +
+              (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+          var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(temp1 + temp2) | 0].concat(hash);
+          hash[4] = (hash[4] + temp1) | 0;
+        }
+        for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (i = 0; i < 8; i++) {
+        for (j = 3; j + 1; j--) {
+          var b = (hash[i] >> (j * 8)) & 255;
+          result += ((b < 16) ? 0 : "") + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    function digest(pw, cb) {
+      var s = String(pw == null ? "" : pw).replace(/\s+/g, "");
+      var c = window.crypto && (window.crypto.subtle || window.crypto.webkitSubtle);
+      if (c && window.TextEncoder && window.isSecureContext) {
+        try {
+          c.digest("SHA-256", new TextEncoder().encode(s)).then(function (buf) {
+            var b = new Uint8Array(buf), h = "";
+            for (var i = 0; i < b.length; i++) h += ("0" + b[i].toString(16)).slice(-2);
+            cb(h);
+          }, function () { cb(sha256(s)); });
+          return;
+        } catch (e) {}
+      }
+      setTimeout(function () { cb(sha256(s)); }, 0);
+    }
+
+    function panelEl() {
+      if (A && A.panel && A.panel.nodeType) return A.panel;
+      var sel = (A && A.panelSel) || "#ccsPanel";
+      return document.querySelector(sel) || document.body;
+    }
+
+    function okKey() { return "cap.adm." + (A && A.key || "app"); }
+    function isOpen() { try { return sessionStorage.getItem(okKey()) === "1"; } catch (e) { return false; } }
+    function remember() { try { sessionStorage.setItem(okKey(), "1"); } catch (e) {} }
+
+    /* ── 잠금 입력창 ── */
+    function showGate() {
+      if (gate) { gate.classList.add("on"); return; }
+      var panel = panelEl();
+      if (panel && getComputedStyle(panel).position === "static") panel.style.position = "relative";
+      gate = el("div", "ccs-gate on");
+      gate.innerHTML =
+        '<div class="ccs-gatebox">' +
+        '<div class="ccs-gateh"><b>🔐 관리자 모드</b><button type="button" class="ccs-gatex" aria-label="닫기">✕</button></div>' +
+        '<p>관리자 암호를 입력하세요.</p>' +
+        '<input id="capAdmPw" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••••">' +
+        '<div class="ccs-gateacts"><button type="button" class="p" id="capAdmGo">들어가기</button></div>' +
+        '<div class="ccs-gatest" id="capAdmSt"></div>' +
+        "</div>";
+      (panel || document.body).appendChild(gate);
+      var pw = $("#capAdmPw", gate), st = $("#capAdmSt", gate);
+      function go() {
+        var v = pw.value;
+        if (!String(v).trim()) { st.textContent = "암호를 입력해 주세요."; return; }
+        st.textContent = "확인 중…";
+        digest(v, function (h) {
+          if (h === HASH) {
+            remember();
+            gate.classList.remove("on");
+            pw.value = "";
+            st.textContent = "";
+            openConsole();
+          } else {
+            st.textContent = "암호가 맞지 않습니다.";
+            pw.value = "";
+            try { pw.focus(); } catch (e) {}
+          }
+        });
+      }
+      $("#capAdmGo", gate).addEventListener("click", go);
+      pw.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      $(".ccs-gatex", gate).addEventListener("click", function () { gate.classList.remove("on"); pw.value = ""; });
+      setTimeout(function () { try { pw.focus(); } catch (e) {} }, 80);
+    }
+
+    /* ── 관리자 화면 ── */
+    function openConsole() {
+      if (view) { view.classList.add("on"); return; }
+      var panel = panelEl();
+      if (panel && getComputedStyle(panel).position === "static") panel.style.position = "relative";
+      view = el("div", "ccs-adm on");
+      try {
+        panel.classList.add("adm-open");
+        if (!panel._admH) { panel._admH = panel.style.height; panel._admM = panel.style.maxHeight; }
+        if (getComputedStyle(panel).position === "fixed") {
+          panel.style.height = "min(88vh,780px)";
+          panel.style.maxHeight = "calc(100vh - 16px)";
+        }
+      } catch (e) {}
+      view.id = "ccsAdmView";
+      view.innerHTML =
+        '<div class="ccs-gtop"><b>🛡️ 캡틴 제어</b><i>' + esc(A.app) + " · 관리자</i>" +
+        '<button type="button" class="ccs-gico" id="capAdmOut" aria-label="관리자 닫기" title="닫기">✕</button></div>' +
+        '<div class="ccs-admtabs" role="tablist">' +
+        '<button type="button" class="on" data-at="ctl" role="tab">① 제어</button>' +
+        '<button type="button" data-at="upd" role="tab">② 업데이트</button>' +
+        '<button type="button" data-at="key" role="tab">③ 키</button></div>' +
+        '<div class="ccs-admbody">' +
+        '<section class="ccs-admsec on" data-as="ctl"></section>' +
+        '<section class="ccs-admsec" data-as="upd"></section>' +
+        '<section class="ccs-admsec" data-as="key"></section>' +
+        "</div>";
+      (panel || document.body).appendChild(view);
+      $("#capAdmOut", view).addEventListener("click", function () {
+        view.classList.remove("on");
+        try {
+          panel.classList.remove("adm-open");
+          var genOn = false;
+          try { genOn = !!(G && G.mode && G.mode() === "gen"); } catch (e) {}
+          if (!genOn) { panel.style.height = panel._admH || ""; panel.style.maxHeight = panel._admM || ""; }
+        } catch (e) {}
+      });
+      $$("[data-at]", view).forEach(function (b) {
+        b.addEventListener("click", function () {
+          tab = b.getAttribute("data-at");
+          $$("[data-at]", view).forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+          $$("[data-as]", view).forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-as") === tab); });
+        });
+      });
+      buildCtl($('[data-as="ctl"]', view));
+      buildUpd($('[data-as="upd"]', view));
+      buildKey($('[data-as="key"]', view));
+    }
+
+    function statusHTML() {
+      var k = G ? G.keys() : { gemini: "", groq: "", or: "" };
+      var c = G ? G.cfg() : {};
+      var n = 0;
+      try { n = Object.keys(localStorage).length; } catch (e) {}
+      var rows = [
+        ["앱", A.app],
+        ["화면", (location.protocol === "pickle:" ? "피클 미니앱" : (location.host || "로컬"))],
+        ["무료 키", [k.gemini ? "Gemini" : "", k.groq ? "Groq" : "", k.or ? "OpenRouter" : ""].filter(Boolean).join(" · ") || "없음(무키 엔진)"],
+        ["앱 서버", (G && G.endpoint()) ? "연결" : "없음"],
+        ["동적 설정", [c.notice ? "공지" : "", c.accent ? "색" : "", c.hideGen ? "탭 숨김" : ""].filter(Boolean).join(" · ") || "기본"],
+        ["기기 저장", n + "개 항목"]
+      ];
+      return '<div class="ccs-admst">' + rows.map(function (r) {
+        return '<div><span>' + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>";
+      }).join("") + "</div>";
+    }
+
+    var CMDS = {
+      jjalpun: ["이 앱 지금 상태를 점검하고 개선점 3가지", "짤푼 새 공지문 3줄 작성", "이번 주 기부 참여 콘텐츠 3개 기획", "신규 기능 1개 제안과 화면 구성"],
+      gachi: ["이 앱 지금 상태를 점검하고 개선점 3가지", "GACHI ON 새 공지문 3줄 작성", "봉사 참여 유도 콘텐츠 3개 기획", "신규 기능 1개 제안과 화면 구성"],
+      seoro: ["이 앱 지금 상태를 점검하고 개선점 3가지", "SEOROMARKET 새 공지문 3줄 작성", "이번 주 상품 기획전 3개 기획", "신규 기능 1개 제안과 화면 구성"],
+      thenus: ["이 앱 지금 상태를 점검하고 개선점 3가지", "그때우리 새 공지문 3줄 작성", "동창회 시즌 콘텐츠 3개 기획", "신규 기능 1개 제안과 화면 구성"],
+      sunhaeng: ["이 앱 지금 상태를 점검하고 개선점 3가지", "선행 새 공지문 3줄 작성", "다섯 사업부 홍보 콘텐츠 3개 기획", "신규 기능 1개 제안과 화면 구성"],
+      worthweave: ["이 앱 지금 상태를 점검하고 개선점 3가지", "워스위브 새 공지문 3줄 작성", "일자리 매칭 콘텐츠 3개 기획", "신규 기능 1개 제안과 화면 구성"],
+      donjul: ["이 앱 지금 상태를 점검하고 개선점 3가지", "돈줄스캐너 새 공지문 3줄 작성(투자권유 표현 없이)", "이번 주 화면 안내 콘텐츠 3개 기획", "신규 기능 1개 제안과 화면 구성"]
+    };
+
+    function buildCtl(sec) {
+      var cmds = CMDS[A.key] || CMDS.jjalpun;
+      sec.innerHTML =
+        statusHTML() +
+        '<div class="ccs-admh">캡틴 AI 실시간 명령</div>' +
+        '<div class="ccs-admchips">' + cmds.map(function (c, i) {
+          return '<button type="button" data-cmd="' + i + '">' + esc(c) + "</button>";
+        }).join("") + "</div>" +
+        '<div class="ccs-admrow"><input id="capAdmCmd" type="text" placeholder="이 앱에 시킬 일을 적으세요" maxlength="400">' +
+        '<button type="button" class="p" id="capAdmRun">실행</button></div>' +
+        '<div class="ccs-admout" id="capAdmOut2"></div>' +
+        '<div class="ccs-admacts" id="capAdmActs"></div>';
+
+      var inp = $("#capAdmCmd", sec), out = $("#capAdmOut2", sec), acts = $("#capAdmActs", sec);
+      function run(q) {
+        if (!G) { out.textContent = "AI 모듈을 불러오지 못했습니다."; return; }
+        out.innerHTML = '<span class="mut">캡틴 AI가 처리하는 중…</span>';
+        acts.innerHTML = "";
+        G.ai(q, function (txt, why, who) {
+          if (!txt) {
+            out.innerHTML = '<span class="bad">답을 받지 못했습니다 · ' + esc(String(why || "").slice(0, 90)) +
+              '</span><div class="mut">② 업데이트 → ③ 키 에서 무료 키를 넣으면 바로 됩니다.</div>';
+            return;
+          }
+          out.textContent = txt;
+          out.setAttribute("data-txt", txt);
+          acts.innerHTML =
+            '<button type="button" id="capAdmNotice">공지로 바로 반영</button>' +
+            '<button type="button" id="capAdmCopy">복사</button>' +
+            '<a class="p" id="capAdmHand" href="prompt:' + esc(A.app) + " 관리자 모드 지시: " + esc(q) +
+            ' — 앱 상태를 확인하고 결과를 반영해 주세요.">캡틴에게 넘기기</a>' +
+            '<span class="mut" style="margin-left:auto">' + esc(who || "") + "</span>";
+          $("#capAdmNotice", acts).addEventListener("click", function () {
+            var t = String(out.getAttribute("data-txt") || "").split("\n")[0].slice(0, 120);
+            if (G) { G.cfgSave({ notice: G.scrub ? G.scrub(t) : t }); }
+            flash(acts, "공지 배너에 반영했습니다. (이 기기)");
+          });
+          $("#capAdmCopy", acts).addEventListener("click", function () {
+            var t = out.getAttribute("data-txt") || "";
+            copy(t, function () { flash(acts, "복사했습니다."); });
+          });
+        });
+      }
+      $$("[data-cmd]", sec).forEach(function (b) {
+        b.addEventListener("click", function () { inp.value = cmds[+b.getAttribute("data-cmd")]; run(inp.value); });
+      });
+      $("#capAdmRun", sec).addEventListener("click", function () { run(inp.value.trim()); });
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(inp.value.trim()); } });
+    }
+
+    function flash(box, msg) {
+      var n = el("div", "ccs-admflash", esc(msg));
+      box.parentNode.insertBefore(n, box.nextSibling);
+      setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 2200);
+    }
+    function copy(text, done) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+          return;
+        }
+      } catch (e) {}
+      fallback(text, done);
+    }
+    function fallback(text, done) {
+      var ta = el("textarea", "");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (done) done();
+    }
+
+    /* ── ② 업데이트 ── */
+    function buildUpd(sec) {
+      var c = G ? G.cfg() : {};
+      sec.innerHTML =
+        '<div class="ccs-admh">동적 설정 · 이 기기 즉시 반영</div>' +
+        '<label class="ccs-adml">공지 배너</label>' +
+        '<input id="capAdmNoticeIn" type="text" maxlength="120" placeholder="예: 이번 주 새 기능을 열었어요" value="' + esc(c.notice || "") + '">' +
+        '<div class="ccs-admrow2"><label class="ccs-adml">강조색</label>' +
+        '<input id="capAdmAccent" type="color" value="' + esc(c.accent || "#123A2E") + '">' +
+        '<input id="capAdmAccentHex" type="text" maxlength="7" value="' + esc(c.accent || "") + '" placeholder="#123A2E"></div>' +
+        '<label class="ccs-adml">일반 AI 첫 화면 인사</label>' +
+        '<input id="capAdmHello" type="text" maxlength="60" placeholder="무엇이든 물어보세요" value="' + esc(c.hello || "") + '">' +
+        '<label class="ccs-admck"><input id="capAdmHideGen" type="checkbox"' + (c.hideGen ? " checked" : "") + '> 일반 유저에게 ✨ 일반 AI 탭 숨기기</label>' +
+        '<div class="ccs-admacts"><button type="button" class="p" id="capAdmCfgSave">즉시 반영</button>' +
+        '<button type="button" id="capAdmCfgReset">초기화</button></div>' +
+
+        '<div class="ccs-admh">실시간 앱 업데이트 · 패치안 → GitHub</div>' +
+        '<div class="ccs-admnote">캡틴 AI가 이 사이트의 실제 파일을 읽고 고칠 곳(찾을 문자열 → 바꿀 문자열)을 만듭니다. 자바스크립트는 문법 검사를 통과해야만 반영됩니다. 원본은 이 기기에 백업됩니다.</div>' +
+        '<div class="ccs-admrow2"><select id="capAdmFile" style="flex:1;margin:0">' + (A.files || ["index.html"]).map(function (f) {
+          return "<option>" + esc(f) + "</option>";
+        }).join("") + '</select><select id="capAdmZone" style="flex:1;margin:0">' +
+        '<option value="">고칠 곳: 알아서</option><option value="head">앱 머리(헤더)</option>' +
+        '<option value="modes">모드 전환 바</option><option value="gen">일반 AI 화면</option>' +
+        '<option value="style">스타일(&lt;/style&gt; 근처)</option><option value="script">스크립트 끝</option>' +
+        '<option value="end">파일 끝</option></select></div>' +
+        '<textarea id="capAdmReq" class="ccs-admta" maxlength="600" placeholder="바꿀 내용을 적으세요. 예: 상단에 신규 기능 안내 배너를 넣어 줘"></textarea>' +
+        '<div class="ccs-admacts"><button type="button" class="p" id="capAdmPlan">① 패치안 만들기</button>' +
+        '<button type="button" id="capAdmApply" disabled>② GitHub에 반영</button>' +
+        '<button type="button" id="capAdmPickle">🤖 피클에게 코드 반영</button></div>' +
+        '<div class="ccs-admout" id="capAdmUpOut"></div>' +
+        '<details class="ccs-admdet"><summary>GitHub 토큰 · 저장소</summary>' +
+        '<div class="ccs-admnote">저장소 <b>' + esc(A.repo) + "</b> · 브랜치 " + esc(A.branch || "main") +
+        "<br>PAT는 이 기기에만 저장되고 커밋에 쓰인 뒤 사이트로 나가지 않습니다. 권한은 Contents: Read and write 만 주세요.</div>" +
+        '<input id="capAdmPat" type="password" autocomplete="off" placeholder="github_pat_… / ghp_…" value="' + esc(ls(PATK, "")) + '">' +
+        "</details>";
+
+      var out = $("#capAdmUpOut", sec);
+
+      $("#capAdmCfgSave", sec).addEventListener("click", function () {
+        if (!G) return;
+        var hex = String($("#capAdmAccentHex", sec).value || "").trim();
+        var col = $("#capAdmAccent", sec).value;
+        G.cfgSave({
+          notice: G.scrub ? G.scrub($("#capAdmNoticeIn", sec).value.trim()) : $("#capAdmNoticeIn", sec).value.trim(),
+          accent: /^#[0-9a-fA-F]{3,8}$/.test(hex) ? hex : (/^#[0-9a-fA-F]{3,8}$/.test(col) ? col : ""),
+          hello: $("#capAdmHello", sec).value.trim(),
+          hideGen: $("#capAdmHideGen", sec).checked ? 1 : ""
+        });
+        flash(sec, "이 기기에 바로 반영했습니다. (새로고침해도 유지)");
+      });
+      $("#capAdmCfgReset", sec).addEventListener("click", function () {
+        if (!G) return;
+        G.clearCfg();
+        $("#capAdmNoticeIn", sec).value = "";
+        $("#capAdmHello", sec).value = "";
+        $("#capAdmHideGen", sec).checked = false;
+        flash(sec, "동적 설정을 초기화했습니다.");
+      });
+
+      var PLAN = { ok: false, file: "", original: "", updated: "", summary: "", edits: 0, req: "" };
+      var applyBtn = $("#capAdmApply", sec);
+
+      $("#capAdmPlan", sec).addEventListener("click", function () {
+        var file = $("#capAdmFile", sec).value;
+        var req = $("#capAdmReq", sec).value.trim();
+        if (!req) { out.textContent = "바꿀 내용을 먼저 적어 주세요."; return; }
+        if (!G) { out.textContent = "AI 모듈을 불러오지 못했습니다."; return; }
+        out.innerHTML = '<span class="mut">' + esc(file) + " 파일을 읽고 패치안을 만드는 중…</span>";
+        applyBtn.disabled = true;
+        fetch(file + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw new Error("파일을 읽지 못했습니다(HTTP " + r.status + ")");
+          return r.text();
+        }).then(function (text) {
+          PLAN.file = file; PLAN.original = text; PLAN.req = req;
+          /* 큰 파일은 프롬프트에 다 넣을 수 없다.
+             · 무료 키가 있으면 앞·뒤 70,000자까지
+             · 무키(무료 엔진, 16,000자 제한)면 고른 구간 주변만 발췌해 보낸다 */
+          var k0 = G.keys(), hasKey = !!(k0.gemini || k0.groq || k0.or);
+          var zone = (($("#capAdmZone", sec) || {}).value) || "";
+          var ZL = { head: 'class="ccs-head"', modes: 'class="ccs-modes"', gen: "ccsGenView", style: "<\/style>", script: "<\/script>",
+                     end: "</body>" };
+          var show = text, note = "";
+          if (zone && ZL[zone]) {
+            var at = text.indexOf(ZL[zone]);
+            if (at < 0) at = text.length; /* 그 표시가 없으면 끝부분을 본다 */
+            var s0 = Math.max(0, at - 3600), e0 = Math.min(text.length, at + 3600);
+            show = text.slice(s0, e0);
+            note = " (전체 " + text.length + "자 중 " + s0 + "~" + e0 + "자 발췌 — find 는 이 발췌 안의 문자열을 그대로 쓰세요)";
+          } else if (!hasKey && text.length > 12000) {
+            show = text.slice(0, 12000);
+            note = " (전체 " + text.length + "자 중 앞 12,000자만 표시 — find 는 이 안의 문자열을 쓰세요)";
+          } else if (hasKey && text.length > 70000) {
+            show = text.slice(0, 46000) + "\n\n…[중간 " + (text.length - 66000) + "자 생략]…\n\n" + text.slice(-20000);
+            note = " (전체 " + text.length + "자 중 일부만 표시)";
+          }
+          var user = "[대상 파일] " + file + note +
+            "\n\n[현재 파일 내용 — ``` 사이는 파일 그대로]\n```\n" + show +
+            "\n```\n\n[내 요청]\n" + req + "\n\n[JSON으로만 답해]";
+          G.aiRaw(SYSP, user, function (res, why) {
+            if (!res) { out.innerHTML = '<span class="bad">패치안을 만들지 못했습니다 · ' + esc(String(why || "").slice(0, 100)) + "</span>"; return; }
+            var j;
+            try { j = parseJson(res); } catch (e) {
+              out.innerHTML = '<span class="bad">AI 답을 JSON으로 읽지 못했습니다. 요청을 더 구체적으로 적고 다시 시도하세요.</span>';
+              return;
+            }
+            var edits = Array.isArray(j.edits) ? j.edits : [], out2 = text, bad = 0, html = "";
+            edits.forEach(function (e, i) {
+              var find = String(e.find == null ? "" : e.find), rep = String(e.replace == null ? "" : e.replace);
+              var hit = locate(out2, find), ok = !!hit && find.length >= 8;
+              if (ok) out2 = out2.slice(0, hit.i) + rep + out2.slice(hit.i + hit.len); else bad++;
+              html += '<div class="ccs-admedit ' + (ok ? "ok" : "bad") + '"><b>' + (ok ? "✓" : "✕") + " 수정 " + (i + 1) +
+                "</b> " + esc(e.why || "") + '<pre>- ' + esc(find.slice(0, 220)) + "\n+ " + esc(rep.slice(0, 220)) + "</pre></div>";
+            });
+            var syn = syntaxOk(file, out2);
+            PLAN.edits = edits.length;
+            PLAN.updated = out2;
+            PLAN.summary = String(j.summary || req).slice(0, 160);
+            PLAN.ok = edits.length > 0 && bad === 0 && syn.ok && out2 !== text;
+            out.innerHTML = '<b>' + esc(PLAN.summary) + "</b>" + html +
+              '<div class="' + (syn.ok ? "ok" : "bad") + '">' + (syn.ok ? "✓ " : "✕ ") + esc(syn.msg) + "</div>" +
+              (PLAN.ok ? '<div class="mut">마음에 들면 ② GitHub에 반영을 누르세요. 1~2분 뒤 사이트에 적용됩니다.</div>'
+                : '<div class="mut">반영할 수 없는 패치입니다. 요청을 더 구체적으로 적고 다시 만드세요.</div>');
+            applyBtn.disabled = !PLAN.ok;
+          });
+        }).catch(function (e) {
+          out.innerHTML = '<span class="bad">' + esc(String(e && e.message || e)) + "</span>";
+        });
+      });
+
+      applyBtn.addEventListener("click", function () {
+        if (!PLAN.ok) return;
+        var token = String($("#capAdmPat", sec).value || "").trim();
+        if (!token) {
+          var det = sec.querySelector(".ccs-admdet");
+          if (det) det.open = true;
+          var pin = $("#capAdmPat", sec);
+          if (pin) { try { pin.focus(); pin.scrollIntoView({ block: "center" }); } catch (e) {} }
+          out.innerHTML += '<div class="bad">GitHub 토큰을 먼저 넣어 주세요 — 아래 [GitHub 토큰 · 저장소]를 펼쳐 입력하세요.</div>';
+          return;
+        }
+        sv(PATK, token);
+        applyBtn.disabled = true;
+        var url = "https://api.github.com/repos/" + A.repo + "/contents/" + PLAN.file;
+        var headers = { Authorization: "token " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
+        fetch(url + "?ref=" + (A.branch || "main"), { headers: headers })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j && j.message || ("HTTP " + r.status)); return j; }); })
+          .then(function (j) {
+            return fetch(url, {
+              method: "PUT", headers: headers,
+              body: JSON.stringify({
+                message: "admin-update(" + PLAN.file + "): " + PLAN.summary.slice(0, 60),
+                content: b64(PLAN.updated), sha: j.sha, branch: A.branch || "main"
+              })
+            });
+          })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j && j.message || ("HTTP " + r.status)); return j; }); })
+          .then(function (j) {
+            backup(PLAN.file, PLAN.original);
+            var c = (j.commit && j.commit.sha || "").slice(0, 7);
+            out.innerHTML = '<div class="ok"><b>반영 완료</b> — ' + esc(PLAN.file) + " · 커밋 " + esc(c) +
+              "<br>GitHub Pages가 1~2분 안에 새 화면을 올립니다.</div>";
+            PLAN.ok = false;
+            setTimeout(function () { location.reload(); }, 1800);
+          })
+          .catch(function (e) {
+            out.innerHTML += '<div class="bad">반영하지 못했습니다 · ' + esc(String(e && e.message || e)) + "</div>";
+            applyBtn.disabled = false;
+          });
+      });
+
+      $("#capAdmPickle", sec).addEventListener("click", function () {
+        var file = $("#capAdmFile", sec).value, req = $("#capAdmReq", sec).value.trim();
+        if (!req) { out.textContent = "바꿀 내용을 먼저 적어 주세요."; return; }
+        var lines = [
+          A.app + "(" + A.repo + ") 앱을 업데이트해줘.",
+          "· 대상 파일: " + file,
+          "· 요청: " + req
+        ];
+        if (PLAN.summary && PLAN.file === file) lines.push("· 내가 앱 관리자 화면에서 만든 패치안 요약: " + PLAN.summary + " (수정 " + PLAN.edits + "곳)");
+        lines.push("· 반영 후 390×844에서 콘솔 오류 0건·가로 넘침 0건을 확인하고 GitHub Pages에 푸시해줘.");
+        lines.push("· API 키 평문은 절대 커밋하지 마.");
+        copy(lines.join("\n"), function () { flash(sec, "피클에게 넘길 요청을 복사했습니다. 채팅에 붙여넣으세요."); });
+      });
+    }
+
+    function parseJson(text) {
+      var t = String(text || "").trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+      var a = t.indexOf("{"), b = t.lastIndexOf("}");
+      if (a < 0 || b <= a) throw new Error("JSON 없음");
+      return JSON.parse(t.slice(a, b + 1));
+    }
+    /* AI 가 준 find 를 원문에서 찾는다. 정확히 한 번이면 그대로, 아니면 줄 단위로 공백을 눌러 한 번만 찾는다. */
+    function locate(text, find) {
+      if (!find) return null;
+      if (countOf(text, find) === 1) return { i: text.indexOf(find), len: find.length };
+      var lines = String(find).split("\n").map(function (l) { return l.replace(/[ \t]+/g, " ").trim(); })
+        .filter(function (l) { return l.length >= 3; });
+      if (!lines.length) return null;
+      var pat = lines.map(function (l) {
+        return l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+      }).join("[\\s\\S]{0,40}?");
+      var re;
+      try { re = new RegExp(pat, "g"); } catch (e) { return null; }
+      var m1 = re.exec(text);
+      if (!m1) return null;
+      if (re.exec(text)) return null;          /* 여러 곳이면 건드리지 않는다 */
+      return { i: m1.index, len: m1[0].length };
+    }
+
+    function countOf(hay, needle) {
+      if (!needle) return 0;
+      var n = 0, i = 0;
+      while (true) { var k = hay.indexOf(needle, i); if (k < 0) break; n++; i = k + needle.length; if (n > 3) break; }
+      return n;
+    }
+    function syntaxOk(file, text) {
+      if (!/\.js$/i.test(file)) return { ok: true, msg: "문법 검사 없음(HTML/CSS)" };
+      try { new Function(text); return { ok: true, msg: "자바스크립트 문법 통과" }; }
+      catch (e) { return { ok: false, msg: "문법 오류: " + (e && e.message) }; }
+    }
+    function b64(s) {
+      var bytes = new TextEncoder().encode(s), bin = "";
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    function backup(file, text) {
+      try {
+        var k = "cap.up.backups." + A.key, list = JSON.parse(ls(k, "[]"));
+        if (!Array.isArray(list)) list = [];
+        list.unshift({ file: file, at: new Date().toISOString(), text: text });
+        sv(k, JSON.stringify(list.slice(0, 2)));
+      } catch (e) {}
+    }
+
+    var SYSP = [
+      "너는 정적 웹앱(HTML+JS+CSS, 서버 없음)의 유지보수 엔지니어다. 사용자가 요청한 변경을 '현재 파일'에 정확히 적용하는 패치를 만든다.",
+      "[규칙] 1. 출력은 JSON 하나만: {\"summary\":\"한 줄 요약\",\"edits\":[{\"find\":\"현재 파일에 있는 문자열 그대로\",\"replace\":\"바꿀 문자열\",\"why\":\"이유\"}]}",
+      "2. find 는 현재 파일에 한 번만 나오는 충분히 긴 문자열이어야 한다(주변 줄 포함). 공백·들여쓰기를 원문 그대로 복사한다.",
+      "3. 파일 전체를 다시 쓰지 않는다. 기존 기능·다른 화면을 깨뜨리지 않는다.",
+      "4. 위험한 변경(외부 스크립트, eval, 실명·계좌·토큰 하드코딩, 원격 전송)은 넣지 않는다.",
+      "5. 바꿀 곳이 없으면 edits 를 빈 배열로 두고 summary 에 이유를 쓴다.",
+      "6. 모바일 390px에서 가로 넘침이 생기지 않게 한다."
+    ].join("\n");
+
+    /* ── ③ 키 ── */
+    function buildKey(sec) {
+      var k = G ? G.keys() : { gemini: "", groq: "", or: "" };
+      sec.innerHTML =
+        '<div class="ccs-admh">무료 AI 키 (0원 · 이 기기에만)</div>' +
+        '<div class="ccs-admnote">캡틴 AI 와 같은 저장소를 씁니다: <b>mas.keys</b>(Gemini) · <b>mas.groqKey</b>(Groq) · <b>mas.orKey</b>(OpenRouter). 여기에 넣은 키는 이 앱·다른 앱·캡틴 AI 가 함께 씁니다. 키가 없으면 무키 무료 엔진(Pollinations)이 답합니다.</div>' +
+        '<label class="ccs-adml">Gemini (mas.keys)</label><input id="capAdmKg" type="password" autocomplete="off" placeholder="AIza…" value="' + esc(k.gemini) + '">' +
+        '<label class="ccs-adml">Groq (mas.groqKey)</label><input id="capAdmKq" type="password" autocomplete="off" placeholder="gsk_…" value="' + esc(k.groq) + '">' +
+        '<label class="ccs-adml">OpenRouter (mas.orKey)</label><input id="capAdmKo" type="password" autocomplete="off" placeholder="sk-or-…" value="' + esc(k.or) + '">' +
+        '<div class="ccs-admacts"><button type="button" class="p" id="capAdmKeySave">저장</button>' +
+        '<button type="button" id="capAdmKeyClear">전체 삭제</button></div>' +
+        '<div class="ccs-admh">무료 엔진 자동 점검</div>' +
+        '<div class="ccs-admacts"><button type="button" class="p" id="capAdmPing">엔진 점검 시작</button></div>' +
+        '<div class="ccs-admout" id="capAdmKeyOut"><span class="mut">점검을 시작하면 엔진마다 실제 호출해 봅니다.</span></div>';
+
+      var out = $("#capAdmKeyOut", sec);
+      $("#capAdmKeySave", sec).addEventListener("click", function () {
+        sv("mas.keys", $("#capAdmKg", sec).value.trim());
+        sv("mas.groqKey", $("#capAdmKq", sec).value.trim());
+        sv("mas.orKey", $("#capAdmKo", sec).value.trim());
+        sv("captain_gen_key", $("#capAdmKg", sec).value.trim() || $("#capAdmKq", sec).value.trim() || $("#capAdmKo", sec).value.trim());
+        flash(sec, "키를 저장했습니다. 이제 다른 앱·캡틴 AI 와 함께 씁니다.");
+      });
+      $("#capAdmKeyClear", sec).addEventListener("click", function () {
+        ["mas.keys", "mas.groqKey", "mas.orKey", "captain_gen_key"].forEach(function (x) { sv(x, ""); });
+        $("#capAdmKg", sec).value = ""; $("#capAdmKq", sec).value = ""; $("#capAdmKo", sec).value = "";
+        flash(sec, "키를 모두 지웠습니다.");
+      });
+      $("#capAdmPing", sec).addEventListener("click", function () {
+        if (!G) return;
+        var list = [];
+        if (G.endpoint()) list.push(["server", "앱 서버"]);
+        list.push(["gemini", "Gemini"], ["groq", "Groq"], ["or", "OpenRouter"], ["poll", "무키 Pollinations"]);
+        out.innerHTML = "";
+        var i = 0;
+        (function next() {
+          if (i >= list.length) { out.innerHTML += '<div class="mut">점검 끝. 실패한 엔진은 키를 확인하거나 잠시 뒤 다시 해 보세요.</div>'; return; }
+          var it = list[i++], row = el("div", "ccs-admping", "<b>" + esc(it[1]) + '</b><span class="mut">점검 중…</span>');
+          out.appendChild(row);
+          G.ping(it[0], function (r) {
+            row.innerHTML = "<b>" + esc(it[1]) + "</b>" + (r.ok
+              ? '<span class="ok">정상 ' + r.ms + "ms</span>"
+              : '<span class="bad">실패</span><span class="mut">' + esc(r.error || "") + "</span>");
+            next();
+          });
+        })();
+      });
+    }
+
+    function mount() {
+      if (!A || !A.btn || A._bound) return;
+      A._bound = true;
+      A.btn.addEventListener("click", function () {
+        if (isOpen()) openConsole(); else showGate();
+      });
+    }
+
+    function init(o) {
+      A = o || {};
+      G = (typeof CCSGEN !== "undefined" && CCSGEN) ? CCSGEN : (window.CCSGEN || null);
+      A.app = A.app || (G ? G.app() : "앱");
+      A.key = A.key || (G ? G.keyId() : "app");
+      A.repo = A.repo || "";
+      A.branch = A.branch || "main";
+      A.files = A.files || ["index.html"];
+      A.panelSel = A.panelSel || A.panel || "#ccsPanel";
+      if (typeof A.panel === "string") A.panel = null;
+      if (typeof A.btn === "string") A.btn = $(A.btn);
+      if (!A.btn) A.btn = document.getElementById("capAdmBtn");
+      injectCss();
+      var start = function () {
+        if (!A.btn) A.btn = document.getElementById("capAdmBtn");
+        if (A.btn) mount();
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+      else start();
+    }
+
+    function injectCss() {
+      if (document.getElementById("ccsAdmCss")) return;
+      var css = [
+        ".cap-adm-x{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.10);color:inherit;font-size:12px;line-height:1;cursor:pointer;margin:0 2px 0 0;padding:0;opacity:.62}",
+        ".cap-adm-x:hover,.cap-adm-x:focus-visible{opacity:1;background:rgba(255,255,255,.2)}",
+        ".ccs-gate{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(10,16,14,.42);padding:16px}",
+        ".ccs-gate.on{display:flex}",
+        ".ccs-gatebox{width:100%;max-width:290px;background:var(--ccs-card,#fff);color:var(--ccs-ink,#14211B);border:1px solid var(--ccs-line,#E3DAC7);border-radius:16px;padding:14px 14px 13px;box-shadow:0 18px 44px rgba(0,0,0,.28)}",
+        ".ccs-gateh{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}",
+        ".ccs-gateh b{font-size:13px;font-weight:800}",
+        ".ccs-gatex{width:28px;height:28px;border:0;border-radius:50%;background:var(--ccs-soft,#F7F3E9);color:inherit;font-size:12px;cursor:pointer;margin:0;padding:0;line-height:1}",
+        ".ccs-gatebox p{margin:0 0 9px;font-size:11.5px;color:var(--ccs-mut,#5B675F)}",
+        ".ccs-gatebox input{width:100%;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:10px;padding:10px 11px;font-family:inherit;font-size:15px;letter-spacing:.28em;text-align:center;margin:0 0 9px;-webkit-appearance:none}",
+        ".ccs-gateacts{display:flex}",
+        ".ccs-gateacts .p{flex:1;border:0;border-radius:10px;background:var(--ccs-brand,#123A2E);color:var(--ccs-on,#fff);font-family:inherit;font-size:12px;font-weight:800;padding:10px;cursor:pointer;margin:0}",
+        ".ccs-gatest{margin-top:8px;font-size:11px;color:#B4461F;min-height:14px;line-height:1.4}",
+        ".ccs-adm{position:absolute;inset:0;z-index:38;display:none;flex-direction:column;background:var(--ccs-card,#fff);color:var(--ccs-ink,#14211B);overflow:hidden}",
+        ".ccs-adm.on{display:flex}",
+        ".ccs-admtabs{display:flex;gap:4px;padding:7px 9px;border-bottom:1px solid var(--ccs-line,#E3DAC7);flex:0 0 auto;background:var(--ccs-card,#fff)}",
+        ".ccs-admtabs button{flex:1;height:30px;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:9px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;margin:0;padding:0}",
+        ".ccs-admtabs button.on{background:var(--ccs-brand,#123A2E);color:var(--ccs-on,#fff);border-color:transparent}",
+        ".ccs-admbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
+        ".ccs-admsec{display:none;padding:11px 12px calc(18px + env(safe-area-inset-bottom))}",
+        ".ccs-admsec.on{display:block}",
+        ".ccs-admst{border:1px solid var(--ccs-line,#E3DAC7);border-radius:12px;padding:9px 10px;background:var(--ccs-soft,#F7F3E9);margin:0 0 11px}",
+        ".ccs-admst div{display:flex;gap:8px;font-size:11px;line-height:1.7}",
+        ".ccs-admst span{color:var(--ccs-mut,#5B675F);flex:0 0 58px}",
+        ".ccs-admst b{font-weight:800;min-width:0;overflow-wrap:anywhere}",
+        ".ccs-admh{font-size:11.5px;font-weight:800;margin:12px 0 7px;padding-top:10px;border-top:1px solid var(--ccs-line,#E3DAC7)}",
+        ".ccs-admsec > .ccs-admh:first-child{margin-top:0;padding-top:0;border-top:0}",
+        ".ccs-admnote{font-size:10.6px;line-height:1.55;color:var(--ccs-mut,#5B675F);margin:0 0 8px}",
+        ".ccs-adml{display:block;font-size:10.6px;font-weight:800;color:var(--ccs-mut,#5B675F);margin:0 0 3px}",
+        ".ccs-admsec input[type=text],.ccs-admsec input[type=password],.ccs-admsec select,.ccs-admsec textarea{width:100%;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:10px;padding:9px 10px;font-family:inherit;font-size:12px;margin:0 0 8px;-webkit-appearance:none}",
+        ".ccs-admta{min-height:66px;resize:vertical;line-height:1.5}",
+        ".ccs-admrow{display:flex;gap:6px;align-items:center}",
+        ".ccs-admrow input{flex:1;min-width:0;margin:0 0 8px}",
+        ".ccs-admrow > button{margin:0 0 8px;padding:9px 14px;border-radius:10px;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-brand,#123A2E);color:var(--ccs-on,#fff);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;flex:0 0 auto}",
+        ".ccs-admrow2{display:flex;gap:6px;align-items:center;margin:0 0 8px}",
+        ".ccs-admrow2 input[type=color]{width:38px;height:34px;padding:2px;border-radius:9px;flex:0 0 auto;margin:0}",
+        ".ccs-admrow2 input[type=text]{flex:1;margin:0}",
+        ".ccs-admck{display:flex;align-items:center;gap:6px;font-size:11px;margin:0 0 9px;cursor:pointer}",
+        ".ccs-admck input{width:16px;height:16px;margin:0}",
+        ".ccs-admchips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}",
+        ".ccs-admchips button{border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:999px;padding:6px 9px;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;margin:0;max-width:100%;text-align:left;line-height:1.3}",
+        ".ccs-admacts{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 9px;align-items:center}",
+        ".ccs-admacts button,.ccs-admacts a{flex:0 0 auto;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:9px;padding:8px 10px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;margin:0;text-decoration:none;line-height:1.2}",
+        ".ccs-admacts .p{background:var(--ccs-brand,#123A2E);color:var(--ccs-on,#fff);border-color:transparent}",
+        ".ccs-admacts button:disabled{opacity:.45;cursor:default}",
+        ".ccs-admout{border:1px solid var(--ccs-line,#E3DAC7);border-radius:11px;background:var(--ccs-soft,#F7F3E9);padding:9px 10px;font-size:11.4px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;min-height:42px}",
+        ".ccs-admout .ok{color:#1B7A46;font-weight:800}",
+        ".ccs-admout .bad{color:#B4461F;font-weight:800}",
+        ".ccs-admout .mut{color:var(--ccs-mut,#5B675F);font-size:10.6px}",
+        ".ccs-admout pre{white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:10px;margin:4px 0 0;color:var(--ccs-mut,#5B675F)}",
+        ".ccs-admedit{border-top:1px dashed var(--ccs-line,#E3DAC7);padding-top:6px;margin-top:6px;font-size:10.8px;line-height:1.5}",
+        ".ccs-admedit.ok b{color:#1B7A46}",
+        ".ccs-admedit.bad b{color:#B4461F}",
+        ".ccs-admdet{margin:0 0 8px;border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;padding:8px 10px;background:var(--ccs-soft,#F7F3E9)}",
+        ".ccs-admdet summary{font-size:11px;font-weight:800;cursor:pointer}",
+        ".ccs-admdet input{margin-top:7px}",
+        ".ccs-admping{display:flex;gap:7px;align-items:baseline;font-size:11px;line-height:1.7;border-bottom:1px dashed var(--ccs-line,#E3DAC7);padding-bottom:3px;margin-bottom:3px}",
+        ".ccs-admping b{flex:0 0 96px;font-weight:800}",
+        ".ccs-admping .ok{color:#1B7A46;font-weight:800}",
+        ".ccs-admping .bad{color:#B4461F;font-weight:800}",
+        ".ccs-admflash{margin:6px 0 0;font-size:11px;font-weight:800;color:#1B7A46}",
+        "@media(prefers-reduced-motion:reduce){.ccs-adm,.ccs-gate{transition:none}}"
+      ].join("");
+      var st = document.createElement("style");
+      st.id = "ccsAdmCss"; st.textContent = css;
+      (document.head || document.documentElement).appendChild(st);
+    }
+
+    return { init: init, open: function () { openConsole(); }, gate: showGate, sha256: sha256 };
+  })();
+
 
   function chatNode(m) {
     if (m.role === 'sys') { var s = document.createElement('div'); s.className = 'msg sys'; s.textContent = m.text; return s; }
@@ -4507,8 +5391,21 @@
   }
 
 
+
+  /* 관리자 모드(비밀번호 100458 · SHA-256) — 일반 화면에는 나타나지 않는다 */
+  CCADM.init({
+    app: "돈줄스캐너",
+    key: "donjul",
+    repo: "wewinjps/donjul-scanner",
+    branch: "main",
+    files: ["index.html", "app.js"],
+    panelSel: "#v-help",
+    btn: document.getElementById("capAdmBtn")
+  });
+
   /* 2모드 초기화 — 탭1 앱 고객센터(기존 그대로) · 탭2 ✨ 일반 AI */
   CCSGEN.init({
+    key: "donjul",
     app: "돈줄스캐너",
     host: document.getElementById("hpGenHost"),
     bar: document.querySelector("#v-help .ccs-modes"),
@@ -4532,6 +5429,7 @@
         [/목표\s*주가|목표\s*가격|목표가/g, "참고 기준선"],
         [/매수/g, "빨강 구간"], [/매도/g, "파랑 구간"],
         [/추천합니다|추천드립니다|추천해\s*드립니다/g, "해석됩니다"],
+        [/추천/g, "참고"],
         [/폭등 확정|급등 확정/g, "변동성 확대 가능"],
         [/손절/g, "하단 구간 이탈"], [/익절/g, "상단 구간 도달"],
         [/리딩/g, "해석"]
