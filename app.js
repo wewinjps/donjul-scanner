@@ -4896,8 +4896,7 @@
             flash(acts, "공지 배너에 반영했습니다. (이 기기)");
           });
           $("#capAdmCopy", acts).addEventListener("click", function () {
-            var t = out.getAttribute("data-txt") || "";
-            copy(t, function () { flash(acts, "복사했습니다."); });
+            showCopy(acts, out.getAttribute("data-txt") || "", "결과를 복사했습니다.");
           });
         });
       }
@@ -4913,27 +4912,47 @@
       box.parentNode.insertBefore(n, box.nextSibling);
       setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 2200);
     }
-    function copy(text, done) {
-      try {
-        if (navigator.clipboard && window.isSecureContext) {
-          navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
-          return;
-        }
-      } catch (e) {}
-      fallback(text, done);
+    /* 복사 — 되는지 여부를 돌려준다(미니앱 화면은 클립보드가 막혀 있다) */
+    function copy(text) {
+      return new Promise(function (res) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () { res(true); }, function () { res(exec(text)); });
+            return;
+          }
+        } catch (e) {}
+        res(exec(text));
+      });
     }
-    function fallback(text, done) {
-      var ta = el("textarea", "");
-      ta.value = text;
-      ta.style.cssText = "position:fixed;left:-9999px;top:0";
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); } catch (e) {}
-      document.body.removeChild(ta);
-      if (done) done();
+    function exec(text) {
+      var ok = false;
+      try {
+        var ta = el("textarea", "");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (e) { ok = false; }
+      return ok;
+    }
+    /* 복사가 막힌 화면 — 고른 채로 길게 눌러 복사할 수 있게 보여 준다 */
+    function showCopy(box, text, msg) {
+      copy(text).then(function (ok) {
+        if (ok) { flash(box, msg); return; }
+        var wrap = el("div", "ccs-admcopy");
+        wrap.innerHTML = '<div class="mut">' + esc(msg) + " · 이 화면은 자동 복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.</div>";
+        var ta = el("textarea", "ccs-admta");
+        ta.value = text;
+        ta.readOnly = true;
+        wrap.appendChild(ta);
+        box.parentNode.insertBefore(wrap, box.nextSibling);
+        try { ta.focus(); ta.select(); } catch (e) {}
+      });
     }
 
-    /* ── ② 업데이트 ── */
+/* ── ② 업데이트 ── */
     function buildUpd(sec) {
       var c = G ? G.cfg() : {};
       sec.innerHTML =
@@ -5114,7 +5133,7 @@
         if (PLAN.summary && PLAN.file === file) lines.push("· 내가 앱 관리자 화면에서 만든 패치안 요약: " + PLAN.summary + " (수정 " + PLAN.edits + "곳)");
         lines.push("· 반영 후 390×844에서 콘솔 오류 0건·가로 넘침 0건을 확인하고 GitHub Pages에 푸시해줘.");
         lines.push("· API 키 평문은 절대 커밋하지 마.");
-        copy(lines.join("\n"), function () { flash(sec, "피클에게 넘길 요청을 복사했습니다. 채팅에 붙여넣으세요."); });
+        showCopy(out, lines.join("\n"), "피클에게 넘길 요청을 복사했습니다. 채팅에 붙여넣으세요.");
       });
     }
 
@@ -5319,6 +5338,8 @@
         ".ccs-admping .ok{color:#1B7A46;font-weight:800}",
         ".ccs-admping .bad{color:#B4461F;font-weight:800}",
         ".ccs-admflash{margin:6px 0 0;font-size:11px;font-weight:800;color:#1B7A46}",
+        ".ccs-admcopy{margin:8px 0 0}",
+        ".ccs-admcopy .mut{font-size:10.6px;color:var(--ccs-mut,#5B675F);line-height:1.5;margin-bottom:4px}",
         "@media(prefers-reduced-motion:reduce){.ccs-adm,.ccs-gate{transition:none}}"
       ].join("");
       var st = document.createElement("style");
