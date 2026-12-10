@@ -15,7 +15,7 @@
    - 판정: 주소의 `invite` 값 == `config.js` 의 `DONJUL_INVITE` **그리고** `navigator.userAgent` 에 `KAKAOTALK` 포함(대소문자 무관).
 2. **2단계 · 방 입장 비밀번호** — 1단계를 통과해도 바로 열리지 않고 `🔒 방 입장 비밀번호를 입력하세요` 화면이 한 번 더 뜬다.
    기본 비밀번호는 **`1004`** (`config.js` 의 `DONJUL_ROOM_PW`).
-3. **관리자 PIN `100458`** — 어느 화면에서든 PIN을 넣으면 1·2단계를 한 번에 통과한다(대표님 본인용).
+3. **관리자 PIN** — 어느 화면에서든 PIN을 넣으면 1·2단계를 한 번에 통과한다(대표님 본인용, 솔트+반복 해시로만 검증·평문 없음).
 
 통과 기록은 **sessionStorage 에만** 남는다(창/탭을 닫으면 다시 물어본다). 잠금 통과 기록을 localStorage 에 영구 저장하지는 않는다.
 
@@ -61,7 +61,7 @@
 | --- | --- | --- |
 | 방 입장 비밀번호(2차 잠금) 보기·변경·켜기/끄기 | 앱 안 🔒 → 방 입장 비밀번호 (PIN 필요) | `config.js` 의 `DONJUL_ROOM_PW` 수정 → 재배포 |
 | 카톡 초대 링크 코드 | (끄기 없음) | `config.js` 의 `DONJUL_INVITE` 수정 → 재배포 |
-| 관리자 PIN | 🔒 → PIN 변경 | 백엔드/`config.js` 의 `DONJUL_ADMIN_PIN` |
+| 관리자 PIN | 🔒 → PIN 변경 | 백엔드(솔트+PBKDF2 해시) · 화면은 `config.js` 의 `DONJUL_SEC` 해시 |
 
 ## 구성
 

@@ -12,7 +12,7 @@
       DONJUL_API 가 없으면 내장 예시 데이터로 화면 전체를 동작시킵니다.
       실제 시세가 아니며, 화면 위에 '미리보기 모드' 띠가 항상 떠 있습니다.
       ?full=1  → 선착순 마감 화면(기본 50명)을 미리 보는 스위치
-      관리자 PIN 은 window.DONJUL_ADMIN_PIN(기본 "100458") 과 같습니다.
+      관리자 PIN 은 invite-gate.js 의 해시 검증(window.DJS_PIN_CHECK)을 그대로 씁니다(평문 없음).
 
    ※ 실명·연락처는 어디에도 넣지 않습니다.
 */
@@ -20,7 +20,11 @@
   'use strict';
 
   var API = (typeof window.DONJUL_API === 'string' ? window.DONJUL_API : '').replace(/\/+$/, '');
-  var ADMIN_PIN = String(window.DONJUL_ADMIN_PIN || '100458');
+  /* 관리자 PIN — 평문 대신 invite-gate.js 의 솔트+반복 해시 검증을 쓴다 */
+  function pinCheck(pin, cb) {
+    if (typeof window.DJS_PIN_CHECK === 'function') return window.DJS_PIN_CHECK(String(pin || '').trim(), cb);
+    cb(false);
+  }
   var PREVIEW = !API;
   var FULL_PREVIEW = /(?:^|[?&#])full=1/.test(location.search + location.hash);
   var LS = 'djs.preview.';
@@ -1044,12 +1048,16 @@
     };
   }
 
-  function pinOk(pin) { return String(pin || '').trim() === ADMIN_PIN; }
-
   function demoAdmin(body) {
-    if (!pinOk(body.pin)) {
-      return { ok: false, error: '관리자 PIN이 올바르지 않습니다.' };
-    }
+    return new Promise(function (resolve) {
+      pinCheck(body.pin, function (ok) {
+        if (!ok) return resolve({ ok: false, error: '관리자 PIN이 올바르지 않습니다.' });
+        resolve(demoAdminAfter(body));
+      });
+    });
+  }
+
+  function demoAdminAfter(body) {
     var q = quotaState();
     var a = String(body.action || 'status').toLowerCase();
     if (a === 'toggle') {
@@ -1115,16 +1123,20 @@
     }
     if (path === 'demo') {
       if ((init && init.method || 'GET').toUpperCase() === 'GET') return json(quotaOut(quotaState()));
-      return json(demoAdmin(body));
+      return demoAdmin(body).then(function (o) { return json(o); });
     }
     if (path === 'lock') {
       if ((init && init.method || 'GET').toUpperCase() !== 'GET') {
-        if (!pinOk(body.pin)) return json({ ok: false, locked: !!st('locked', false), error: '관리자 PIN이 올바르지 않습니다.' });
-        var a = String(body.action || '').toLowerCase();
-        if (a === 'lock') setSt('locked', true);
-        else if (a === 'unlock') setSt('locked', false);
-        return json({ ok: true, locked: !!st('locked', false),
-                      message: body.message || '현재 서비스 점검 및 비공개 전환 중입니다.' });
+        return new Promise(function (resolve) {
+          pinCheck(body.pin, function (ok) {
+            if (!ok) return resolve(json({ ok: false, locked: !!st('locked', false), error: '관리자 PIN이 올바르지 않습니다.' }));
+            var a = String(body.action || '').toLowerCase();
+            if (a === 'lock') setSt('locked', true);
+            else if (a === 'unlock') setSt('locked', false);
+            resolve(json({ ok: true, locked: !!st('locked', false),
+                           message: body.message || '현재 서비스 점검 및 비공개 전환 중입니다.' }));
+          });
+        });
       }
       return json({ ok: true, locked: !!st('locked', false), message: '현재 서비스 점검 및 비공개 전환 중입니다.', pinRule: '4~6자리 숫자' });
     }

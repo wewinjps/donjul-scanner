@@ -206,6 +206,8 @@
   if (!outerOk || needRoom) document.documentElement.classList.add('djs-locked');
 
   /* ── 관리자·앱 화면이 쓰는 도구 ─────────────────────────── */
+  /* 다른 스크립트(bridge.js 등)도 같은 해시 규칙으로 관리자 PIN을 확인할 수 있게 열어 둔다 */
+  window.DJS_PIN_CHECK = function (pw, cb) { pinHash(pw, cb); };
   window.DJS_INVITE = {
     token: function () { return CFG_TOKEN; },
     url: inviteUrl,
