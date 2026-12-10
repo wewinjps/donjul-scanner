@@ -4010,7 +4010,7 @@
     return { place: place, pinBottom: pinBottom, load: load, typeInto: typeInto, typeText: typeText, follow: function (el) { var st = anchorOf(el); if (st) apply(st); } };
   })();
 
-  /* ═════════ CCSGEN v2 · 캡틴 AI 고객센터 2모드(앱 고객센터 ⇄ ✨ 일반 AI) ═════════
+  /* ═════════ CCSGEN v3 · 캡틴 AI 고객센터 2모드(앱 고객센터 ⇄ ✨ 일반 AI) ═════════
      · 탭 1(기본) = 이 앱의 고객센터 (기존 화면 100% 그대로)
      · 탭 2 = ✨ 일반 AI — 캡틴 AI 처럼 깔끔한 채팅 한 화면(상단 바 · 넓은 대화창 · 하단 입력창)
      · 답변 경로(0원, 위에서부터): 앱 서버(api/…) → Gemini → Groq → OpenRouter → 무키 Pollinations
@@ -4530,13 +4530,12 @@
       screen.setAttribute("aria-modal", "true");
       screen.setAttribute("aria-label", "일반 AI");
 
-      /* 상단: ← 앱으로 · 제목 · 고객센터 · 🔐 */
+      /* 상단: ← 앱으로 · 제목(5회 탭 = 관리자) · 고객센터 */
       var top = el("div", "ccs-gtop");
       top.innerHTML =
         '<button type="button" class="ccs-gback" id="ccsGenBack" aria-label="앱으로 돌아가기">← 앱으로</button>' +
         '<b class="ccs-gtitle">✨ 일반 AI</b>' +
-        '<button type="button" class="ccs-gsvc" id="ccsGenSvc" aria-label="앱 고객센터 열기">고객센터</button>' +
-        '<button type="button" class="ccs-gico" id="ccsGenAdm" aria-label="관리자 모드" title="관리자">🔐</button>';
+        '<button type="button" class="ccs-gsvc" id="ccsGenSvc" aria-label="앱 고객센터 열기">고객센터</button>';
 
       logEl = el("div", "ccs-genlog");
       logEl.setAttribute("role", "log");
@@ -4567,11 +4566,6 @@
       form.addEventListener("submit", function (e) { e.preventDefault(); ask(null); });
       top.querySelector("#ccsGenBack").addEventListener("click", function () { setMode("svc"); });
       top.querySelector("#ccsGenSvc").addEventListener("click", function () { setMode("svc"); });
-      top.querySelector("#ccsGenAdm").addEventListener("click", function () {
-        var b = document.getElementById("capAdmBtn");
-        if (b) { b.click(); return; }
-        if (window.CCADM) { if (window.CCADM.isOpen && window.CCADM.isOpen()) window.CCADM.open(); else window.CCADM.gate(); }
-      });
       logEl.addEventListener("click", function (e) {
         var t = e.target;
         if (t && t.getAttribute && t.getAttribute("data-g") === "key") { kpanel.classList.add("on"); }
@@ -4674,24 +4668,49 @@
     };
   })();
 
-  /* ═════════ CCADM v1 · 관리자 모드(SHA-256 해시 비교 · 평문 비밀번호 없음) ═════════
-     · 고객센터 헤더의 작은 🔒 로만 들어간다. 일반 화면에는 관리자 기능이 만들어지지 않는다.
-     · ① 캡틴 AI 실시간 명령·제어  ② 실시간 앱 업데이트(동적 설정 즉시 반영 · 패치안 · GitHub 커밋 · 피클 인계)
-      ③ 무료 AI 키 설정·점검 (mas.keys / mas.groqKey / mas.orKey 공유 · 무료 엔진 자동 점검)
-     · 비밀번호는 평문 대신 SHA-256 해시로만 비교한다. 키·토큰은 이 기기에만 저장한다. */
+
+  /* ═════════ CCADM v2 · 관리자 모드 — 상용화 화면과 완전 분리 + 해커 침입 방어 ═════════
+     · 일반 유저 화면에는 관리자 버튼이 없다. 앱 로고/타이틀 5회 연속 탭(2.5초 안) 또는 ?adm=1 로만 열린다.
+     · 암호는 솔트 + 반복 해시로만 비교한다(WebCrypto PBKDF2-SHA-256 20만 회, 미지원 화면은 SHA-256 3,000회).
+       평문 암호는 이 파일 어디에도 없다.
+     · 5회 연속 실패 → 15분 잠금(반복되면 2배씩 연장, 최대 4시간) · 남은 시간 카운트다운 · 시각·횟수 보안 로그.
+     · 15분 무동작 → 자동 잠금(재인증) · 탭을 닫으면 메모리 토큰 즉시 파기 · 패널 동작마다 서명 토큰 재검증
+       (개발자 도구로 DOM·localStorage 를 고쳐 관리자 창만 띄우는 시도는 즉시 잠금).
+     · 채팅·명령·AI 응답은 모두 이스케이프해 넣는다(XSS·인젝션 차단).
+     ① 캡틴 AI 실시간 명령·제어  ② 실시간 앱 업데이트(동적 설정 · 패치안 · GitHub 커밋 · 피클 인계)
+     ③ 무료 AI 키 설정·점검 */
   var CCADM = (function () {
-    var HASH = "9eb27379068c60194706ad321441a31c6d0a5afe36c8083fabe94a7ca0efa747"; /* 관리자 암호의 SHA-256 값 */
+    /* 앱마다 다른 솔트. 해시는 init 에서 받는다(솔트+반복 해시) — 평문 없음 */
+    var SALT = "", HASHPBK = "", HASHJS = "", ITERPBK = 200000, ITERJS = 3000;
     var A = null, G = null, opened = false, view = null, gate = null, tab = "ctl";
     var PATK = "cap.gh.pat";
+    var MAXFAIL = 5, LOCKMS = 15 * 60 * 1000, MAXLOCKMS = 240 * 60 * 1000, IDLEMS = 15 * 60 * 1000;
+    var SESS = { tok: null, exp: 0, sig: "", nonce: "", at: 0 };
+    var lastReason = "", clockTimer = null, watchTimer = null;
 
     var $ = function (s, r) { return (r || document).querySelector(s); };
     var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
     function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
     function sv(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function nowMs() { return Date.now(); }
+    function pad2(n) { return (n < 10 ? "0" : "") + n; }
+    function hhmm(d) { try { return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); } catch (e) { return ""; } }
+    function clock(ms) {
+      ms = Math.max(0, ms | 0);
+      var m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
+      return pad2(m) + ":" + pad2(s);
+    }
+    /* 위험 문자 제거 + HTML 이스케이프 — AI 응답·사용자 입력·URL 모두 이 함수를 거친다 */
     function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-      });
+      return String(s == null ? "" : s)
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+        .replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+    }
+    function safeUrl(u) {
+      var s = String(u == null ? "" : u).trim();
+      return /^(https?:\/\/|mailto:)/i.test(s) ? s : "#";
     }
     function el(tag, cls, html) {
       var n = document.createElement(tag);
@@ -4699,9 +4718,17 @@
       if (html != null) n.innerHTML = html;
       return n;
     }
+    function randHex(n) {
+      var a = new Uint8Array(n);
+      try { (window.crypto || window.msCrypto).getRandomValues(a); }
+      catch (e) { for (var i = 0; i < n; i++) a[i] = (Math.random() * 256) | 0; }
+      var h = "";
+      for (var j = 0; j < n; j++) h += ("0" + a[j].toString(16)).slice(-2);
+      return h;
+    }
 
     /* ── SHA-256 (평문 비밀번호를 코드에 두지 않는다) ── */
-    function sha256(ascii) {
+function sha256(ascii) {
       function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
       var mathPow = Math.pow, maxWord = mathPow(2, 32), result = "", words = [], asciiBitLength = ascii.length * 8;
       var hash = sha256.h = sha256.h || [], k = sha256.k = sha256.k || [], primeCounter = k.length;
@@ -4746,140 +4773,156 @@
       return result;
     }
 
-    function digest(pw, cb) {
+    /* ── 해시: 솔트 + 반복 SHA-256 (WebCrypto PBKDF2 우선) ── */
+    function enc(s) { return new TextEncoder().encode(s); }
+    function hexbuf(b) {
+      var a = new Uint8Array(b), h = "";
+      for (var i = 0; i < a.length; i++) h += ("0" + a[i].toString(16)).slice(-2);
+      return h;
+    }
+    function jsHash(pw) {
+      var x = SALT + "|" + String(pw == null ? "" : pw);
+      for (var i = 0; i < ITERJS; i++) x = sha256(x);
+      return x;
+    }
+    function verifyPw(pw, cb) {
       var s = String(pw == null ? "" : pw).replace(/\s+/g, "");
-      var c = window.crypto && (window.crypto.subtle || window.crypto.webkitSubtle);
-      if (c && window.TextEncoder && window.isSecureContext) {
+      var c = window.crypto && window.crypto.subtle;
+      if (c && window.isSecureContext && window.TextEncoder) {
         try {
-          c.digest("SHA-256", new TextEncoder().encode(s)).then(function (buf) {
-            var b = new Uint8Array(buf), h = "";
-            for (var i = 0; i < b.length; i++) h += ("0" + b[i].toString(16)).slice(-2);
-            cb(h);
-          }, function () { cb(sha256(s)); });
+          c.importKey("raw", enc(s), "PBKDF2", false, ["deriveBits"]).then(function (k) {
+            return c.deriveBits({ name: "PBKDF2", salt: enc(SALT), iterations: ITERPBK, hash: "SHA-256" }, k, 256);
+          }).then(function (b) {
+            cb(!!HASHPBK && hexbuf(b) === HASHPBK);
+          }, function () { cb(!!HASHJS && jsHash(s) === HASHJS); });
           return;
         } catch (e) {}
       }
-      setTimeout(function () { cb(sha256(s)); }, 0);
+      setTimeout(function () { cb(!!HASHJS && jsHash(s) === HASHJS); }, 0);
     }
 
-    function panelEl() {
-      /* 일반 AI 전체 화면이 떠 있으면 그 위에 관리자 화면을 연다 */
-      var gs = document.getElementById("ccsGenScreen");
-      if (gs && gs.classList.contains("on")) return gs;
-      if (A && A.panel && A.panel.nodeType) return A.panel;
-      var sel = (A && A.panelSel) || "#ccsPanel";
-      return document.querySelector(sel) || document.body;
+    /* ── 잠금·실패·보안 로그 (이 기기에만 · 암호 해시는 저장하지 않는다) ── */
+    function secKey() { return "cap.sec." + ((A && A.key) || "app"); }
+    function secRead() {
+      try { var j = JSON.parse(ls(secKey(), "{}")); return (j && typeof j === "object") ? j : {}; } catch (e) { return {}; }
     }
-
-    function okKey() { return "cap.adm." + (A && A.key || "app"); }
-    function isOpen() { try { return sessionStorage.getItem(okKey()) === "1"; } catch (e) { return false; } }
-    function remember() { try { sessionStorage.setItem(okKey(), "1"); } catch (e) {} }
-
-    /* ── 잠금 입력창 ── */
-    function showGate() {
-      if (gate) { gate.classList.add("on"); return; }
-      var panel = panelEl();
-      if (panel && getComputedStyle(panel).position === "static") panel.style.position = "relative";
-      gate = el("div", "ccs-gate on");
-      gate.innerHTML =
-        '<div class="ccs-gatebox">' +
-        '<div class="ccs-gateh"><b>🔐 관리자 모드</b><button type="button" class="ccs-gatex" aria-label="닫기">✕</button></div>' +
-        '<p>관리자 암호를 입력하세요.</p>' +
-        '<input id="capAdmPw" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••••">' +
-        '<div class="ccs-gateacts"><button type="button" class="p" id="capAdmGo">들어가기</button></div>' +
-        '<div class="ccs-gatest" id="capAdmSt"></div>' +
-        "</div>";
-      (panel || document.body).appendChild(gate);
-      var pw = $("#capAdmPw", gate), st = $("#capAdmSt", gate);
-      function go() {
-        var v = pw.value;
-        if (!String(v).trim()) { st.textContent = "암호를 입력해 주세요."; return; }
-        st.textContent = "확인 중…";
-        digest(v, function (h) {
-          if (h === HASH) {
-            remember();
-            gate.classList.remove("on");
-            pw.value = "";
-            st.textContent = "";
-            openConsole();
-          } else {
-            st.textContent = "암호가 맞지 않습니다.";
-            pw.value = "";
-            try { pw.focus(); } catch (e) {}
-          }
-        });
+    function secWrite(o) { try { sv(secKey(), JSON.stringify(o)); } catch (e) {} }
+    function num(v) { var n = parseInt(v, 10); return isFinite(n) && n > 0 ? n : 0; }
+    function failsNow() { return num(secRead().f); }
+    function lockUntil() { return num(secRead().u); }
+    function lockLeft() { return Math.max(0, lockUntil() - nowMs()); }
+    function pushLog(o, kind, note) {
+      var log = Array.isArray(o.log) ? o.log : [];
+      log.unshift({ t: new Date().toISOString(), k: kind, f: num(o.f), n: String(note || "").slice(0, 40) });
+      o.log = log.slice(0, 12);
+    }
+    function logOnly(kind, note) { var o = secRead(); pushLog(o, kind, note); secWrite(o); }
+    function onFail() {
+      var o = secRead(), f = num(o.f) + 1;
+      o.f = f;
+      var ms = 0;
+      if (f >= MAXFAIL) {
+        var r = num(o.r) + 1;
+        ms = Math.min(MAXLOCKMS, LOCKMS * Math.pow(2, r - 1));
+        o.r = r; o.u = nowMs() + ms; o.f = 0;
+        logOnly0(o, "lock", Math.round(ms / 60000) + "분 잠금");
+      } else {
+        logOnly0(o, "fail", "실패 " + f + "회");
       }
-      $("#capAdmGo", gate).addEventListener("click", go);
-      pw.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
-      $(".ccs-gatex", gate).addEventListener("click", function () { gate.classList.remove("on"); pw.value = ""; });
-      setTimeout(function () { try { pw.focus(); } catch (e) {} }, 80);
+      secWrite(o);
+      return ms;
+    }
+    function logOnly0(o, kind, note) { pushLog(o, kind, note); }
+    function onOk() {
+      var o = secRead();
+      o.f = 0; o.u = 0;
+      pushLog(o, "ok", "인증 성공");
+      secWrite(o);
+    }
+    function recentLog(n) {
+      var list = secRead().log;
+      if (!Array.isArray(list)) return [];
+      return list.slice(0, n || 3).map(function (e) {
+        var d = new Date(String(e.t || ""));
+        var when = isNaN(d.getTime()) ? "" : (pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + " " + hhmm(d));
+        return { when: when, k: String(e.k || ""), f: num(e.f), n: String(e.n || "") };
+      });
+    }
+    function logLine(list) {
+      if (!list.length) return "침입 시도 기록 없음";
+      return list.map(function (e) {
+        var tag = e.k === "lock" ? "🔒 잠금" : (e.k === "ok" ? "✅ 인증" : (e.k === "idle" ? "⏱ 자동잠금" : (e.k === "tamper" ? "⚠️ 변조시도" : "❌ 실패")));
+        return e.when + " " + tag + (e.n ? " · " + e.n : "");
+      }).join("\n");
     }
 
-    /* ── 관리자 화면 ── */
-    function openConsole() {
-      if (view) { view.classList.add("on"); return; }
-      var panel = panelEl();
-      if (panel && getComputedStyle(panel).position === "static") panel.style.position = "relative";
-      view = el("div", "ccs-adm on");
+    /* ── 세션: 메모리에만 있는 서명 토큰. 저장소에 두지 않으므로 위조·복원이 불가능하다 ── */
+    function sigOf(tok, exp) { return sha256(SESS.nonce + "|" + tok + "|" + ((A && A.key) || "") + "|" + exp); }
+    function sessionStart() {
+      SESS.nonce = randHex(12);
+      SESS.tok = randHex(24);
+      SESS.exp = nowMs() + IDLEMS;
+      SESS.sig = sigOf(SESS.tok, SESS.exp);
+      SESS.at = nowMs();
+    }
+    function sessionOk() {
+      return !!(SESS.tok && SESS.sig && nowMs() < SESS.exp && SESS.sig === sigOf(SESS.tok, SESS.exp));
+    }
+    function sessionTouch() {
+      if (!sessionOk()) return false;
+      SESS.exp = nowMs() + IDLEMS;
+      SESS.sig = sigOf(SESS.tok, SESS.exp);
+      SESS.at = nowMs();
+      return true;
+    }
+    function sessionEnd() { SESS.tok = null; SESS.sig = ""; SESS.exp = 0; }
+
+    function purge(reason) {
+      sessionEnd();
+      try { if (view && view.parentNode) view.parentNode.removeChild(view); } catch (e) {}
+      view = null;
+      try { document.body.classList.remove("ccs-adm-lock"); } catch (e) {}
       try {
-        panel.classList.add("adm-open");
-        if (!panel._admH) { panel._admH = panel.style.height; panel._admM = panel.style.maxHeight; }
-        if (panel.id !== "ccsGenScreen" && getComputedStyle(panel).position === "fixed") {
-          panel.style.height = "min(88vh,780px)";
-          panel.style.maxHeight = "calc(100vh - 16px)";
+        var gs = document.getElementById("ccsGenScreen");
+        if (gs) gs.classList.remove("adm-open");
+      } catch (e) {}
+      if (reason) lastReason = reason;
+    }
+    /* 패널 동작마다 호출 — 메모리 토큰·서명·만료를 다시 확인한다 */
+    function guard() {
+      if (sessionOk()) { sessionTouch(); return true; }
+      purge();
+      logOnly("tamper", "세션 없이 관리자 패널 조작 시도");
+      showGate("세션이 만료되었습니다. 다시 인증하세요.");
+      return false;
+    }
+
+    /* ── 진입: 로고/타이틀 5회 연속 탭 · ?adm=1 (일반 화면에는 아무 표시도 없다) ── */
+    function entry(why) {
+      if (sessionOk()) openConsole();
+      else showGate(why || "");
+    }
+    function bindEntry() {
+      var sels = (A.targets || []).filter(Boolean);
+      if (!sels.length) return;
+      var sel = sels.join(",");
+      var n = 0, last = 0;
+      document.addEventListener("click", function (e) {
+        var t = e.target;
+        var hit = null;
+        try { hit = t && t.closest ? t.closest(sel) : null; } catch (err) { hit = null; }
+        if (!hit) { n = 0; return; }
+        var ts = nowMs();
+        if (ts - last > 2500) n = 0;
+        last = ts; n++;
+        if (n >= 5) { n = 0; entry(""); }
+      }, true);
+      try {
+        var q = String(location.search || "") + String(location.hash || "");
+        if (/[?&#]adm=1(?:&|$)/.test(q)) {
+          setTimeout(function () { entry(""); }, 350);
         }
       } catch (e) {}
-      view.id = "ccsAdmView";
-      view.innerHTML =
-        '<div class="ccs-gtop"><b>🛡️ 캡틴 제어</b><i>' + esc(A.app) + " · 관리자</i>" +
-        '<button type="button" class="ccs-gico" id="capAdmOut" aria-label="관리자 닫기" title="닫기">✕</button></div>' +
-        '<div class="ccs-admtabs" role="tablist">' +
-        '<button type="button" class="on" data-at="ctl" role="tab">① 제어</button>' +
-        '<button type="button" data-at="upd" role="tab">② 업데이트</button>' +
-        '<button type="button" data-at="key" role="tab">③ 키</button></div>' +
-        '<div class="ccs-admbody">' +
-        '<section class="ccs-admsec on" data-as="ctl"></section>' +
-        '<section class="ccs-admsec" data-as="upd"></section>' +
-        '<section class="ccs-admsec" data-as="key"></section>' +
-        "</div>";
-      (panel || document.body).appendChild(view);
-      $("#capAdmOut", view).addEventListener("click", function () {
-        view.classList.remove("on");
-        try {
-          panel.classList.remove("adm-open");
-          var genOn = false;
-          try { genOn = !!(G && G.mode && G.mode() === "gen"); } catch (e) {}
-          if (!genOn) { panel.style.height = panel._admH || ""; panel.style.maxHeight = panel._admM || ""; }
-        } catch (e) {}
-      });
-      $$("[data-at]", view).forEach(function (b) {
-        b.addEventListener("click", function () {
-          tab = b.getAttribute("data-at");
-          $$("[data-at]", view).forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
-          $$("[data-as]", view).forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-as") === tab); });
-        });
-      });
-      buildCtl($('[data-as="ctl"]', view));
-      buildUpd($('[data-as="upd"]', view));
-      buildKey($('[data-as="key"]', view));
-    }
-
-    function statusHTML() {
-      var k = G ? G.keys() : { gemini: "", groq: "", or: "" };
-      var c = G ? G.cfg() : {};
-      var n = 0;
-      try { n = Object.keys(localStorage).length; } catch (e) {}
-      var rows = [
-        ["앱", A.app],
-        ["화면", (location.protocol === "pickle:" ? "피클 미니앱" : (location.host || "로컬"))],
-        ["무료 키", [k.gemini ? "Gemini" : "", k.groq ? "Groq" : "", k.or ? "OpenRouter" : ""].filter(Boolean).join(" · ") || "없음(무키 엔진)"],
-        ["앱 서버", (G && G.endpoint()) ? "연결" : "없음"],
-        ["동적 설정", [c.notice ? "공지" : "", c.accent ? "색" : "", c.hideGen ? "탭 숨김" : ""].filter(Boolean).join(" · ") || "기본"],
-        ["기기 저장", n + "개 항목"]
-      ];
-      return '<div class="ccs-admst">' + rows.map(function (r) {
-        return '<div><span>' + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>";
-      }).join("") + "</div>";
     }
 
     var CMDS = {
@@ -5279,56 +5322,46 @@
       });
     }
 
-    function mount() {
-      if (!A || !A.btn || A._bound) return;
-      A._bound = true;
-      A.btn.addEventListener("click", function () {
-        if (isOpen()) openConsole(); else showGate();
-      });
-    }
-
-    function init(o) {
-      A = o || {};
-      G = (typeof CCSGEN !== "undefined" && CCSGEN) ? CCSGEN : (window.CCSGEN || null);
-      A.app = A.app || (G ? G.app() : "앱");
-      A.key = A.key || (G ? G.keyId() : "app");
-      A.repo = A.repo || "";
-      A.branch = A.branch || "main";
-      A.files = A.files || ["index.html"];
-      A.panelSel = A.panelSel || A.panel || "#ccsPanel";
-      if (typeof A.panel === "string") A.panel = null;
-      if (typeof A.btn === "string") A.btn = $(A.btn);
-      if (!A.btn) A.btn = document.getElementById("capAdmBtn");
-      injectCss();
-      var start = function () {
-        if (!A.btn) A.btn = document.getElementById("capAdmBtn");
-        if (A.btn) mount();
-      };
-      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-      else start();
-    }
-
     function injectCss() {
       if (document.getElementById("ccsAdmCss")) return;
       var css = [
-        ".cap-adm-x{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.10);color:inherit;font-size:12px;line-height:1;cursor:pointer;margin:0 2px 0 0;padding:0;opacity:.62}",
-        ".cap-adm-x:hover,.cap-adm-x:focus-visible{opacity:1;background:rgba(255,255,255,.2)}",
+        ".ccs-gate2{background:rgba(8,10,14,.55)}",
+        ".ccs-admhost{position:fixed;inset:0;z-index:2147483290;display:none;background:var(--ccs-card,#fff);color:var(--ccs-ink,#14211B)}",
+        ".ccs-admhost.on{display:block}",
+        ".ccs-gatebox2{max-width:300px;border:2px solid #d9a520;box-shadow:0 20px 50px rgba(0,0,0,.42)}",
+        ".ccs-gateh .ccs-sectag{margin-left:auto;margin-right:6px;font-size:9.5px;font-weight:900;letter-spacing:.04em;color:#7a5a00;background:#ffe9ad;border:1px solid #e0b73c;border-radius:999px;padding:2px 7px}",
+        ".ccs-gatep{margin:0 0 9px;font-size:11.5px;color:var(--ccs-mut,#5B675F);line-height:1.5}",
+        ".ccs-gatep .bad{color:#B4461F}",
+        ".ccs-seclog{margin-top:9px;border-top:1px dashed var(--ccs-line,#E3DAC7);padding-top:7px;font-size:10px;line-height:1.6;color:var(--ccs-mut,#5B675F);white-space:pre-wrap;overflow-wrap:anywhere}",
+        ".ccs-adminbar{display:flex;align-items:center;gap:6px;padding:8px 10px;flex:0 0 auto;background:linear-gradient(90deg,#1c1405,#3a2a08 52%,#1c1405);color:#ffd76a;border-bottom:2px solid #d9a520}",
+        ".ccs-adminbar b{font-size:11.5px;font-weight:900;letter-spacing:.06em}",
+        ".ccs-adminbar i{font-style:normal;font-size:9.5px;font-weight:900;letter-spacing:.05em;color:#1c1405;background:#ffd76a;border-radius:999px;padding:2px 7px}",
+        ".ccs-admclock{margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;font-weight:700;color:#c9f7d8;background:rgba(255,255,255,.10);border-radius:999px;padding:2px 7px}",
+        ".ccs-admclock.warn{color:#ffd0a0}",
+        ".ccs-admclock.bad{color:#ff9c9c}",
+        ".ccs-adminx{width:24px;height:24px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#ffd76a;font-size:11px;line-height:1;cursor:pointer;margin:0;padding:0}",
+        ".ccs-admv2{box-shadow:inset 0 0 0 2px #d9a520}",
+        ".ccs-admv2 .ccs-admbody{background:linear-gradient(180deg,rgba(217,165,32,.07),transparent 140px)}",
+        ".ccs-admv2 .ccs-admtabs{background:linear-gradient(180deg,rgba(217,165,32,.12),transparent)}",
+        ".ccs-admv2 .ccs-admtabs button.on{background:linear-gradient(180deg,#8a6508,#6b4e06);color:#ffe9ad;border-color:#d9a520}",
+        ".ccs-admsec2{margin-top:4px}",
+        ".ccs-admlog{border:1px solid var(--ccs-line,#E3DAC7);border-radius:11px;background:var(--ccs-soft,#F7F3E9);padding:8px 10px;font-size:10.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ccs-mut,#5B675F);margin:0 0 8px;font-family:ui-monospace,Menlo,monospace}",
         ".ccs-gate{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(10,16,14,.42);padding:16px}",
         ".ccs-gate.on{display:flex}",
         ".ccs-gatebox{width:100%;max-width:290px;background:var(--ccs-card,#fff);color:var(--ccs-ink,#14211B);border:1px solid var(--ccs-line,#E3DAC7);border-radius:16px;padding:14px 14px 13px;box-shadow:0 18px 44px rgba(0,0,0,.28)}",
         ".ccs-gateh{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}",
         ".ccs-gateh b{font-size:13px;font-weight:800}",
         ".ccs-gatex{width:28px;height:28px;border:0;border-radius:50%;background:var(--ccs-soft,#F7F3E9);color:inherit;font-size:12px;cursor:pointer;margin:0;padding:0;line-height:1}",
-        ".ccs-gatebox p{margin:0 0 9px;font-size:11.5px;color:var(--ccs-mut,#5B675F)}",
         ".ccs-gatebox input{width:100%;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:10px;padding:10px 11px;font-family:inherit;font-size:15px;letter-spacing:.28em;text-align:center;margin:0 0 9px;-webkit-appearance:none}",
+        ".ccs-gatebox input:disabled{opacity:.55}",
         ".ccs-gateacts{display:flex}",
-        ".ccs-gateacts .p{flex:1;border:0;border-radius:10px;background:var(--ccs-brand,#123A2E);color:var(--ccs-on,#fff);font-family:inherit;font-size:12px;font-weight:800;padding:10px;cursor:pointer;margin:0}",
+        ".ccs-gateacts .p{flex:1;border:0;border-radius:10px;background:linear-gradient(180deg,#8a6508,#6b4e06);color:#ffe9ad;font-family:inherit;font-size:12px;font-weight:800;padding:10px;cursor:pointer;margin:0}",
+        ".ccs-gateacts .p:disabled{opacity:.5;cursor:default}",
         ".ccs-gatest{margin-top:8px;font-size:11px;color:#B4461F;min-height:14px;line-height:1.4}",
         ".ccs-adm{position:absolute;inset:0;z-index:38;display:none;flex-direction:column;background:var(--ccs-card,#fff);color:var(--ccs-ink,#14211B);overflow:hidden}",
         ".ccs-adm.on{display:flex}",
         ".ccs-admtabs{display:flex;gap:4px;padding:7px 9px;border-bottom:1px solid var(--ccs-line,#E3DAC7);flex:0 0 auto;background:var(--ccs-card,#fff)}",
         ".ccs-admtabs button{flex:1;height:30px;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:9px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;margin:0;padding:0}",
-        ".ccs-admtabs button.on{background:var(--ccs-brand,#123A2E);color:var(--ccs-on,#fff);border-color:transparent}",
         ".ccs-admbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
         ".ccs-admsec{display:none;padding:11px 12px calc(18px + env(safe-area-inset-bottom))}",
         ".ccs-admsec.on{display:block}",
@@ -5374,6 +5407,7 @@
         ".ccs-admflash{margin:6px 0 0;font-size:11px;font-weight:800;color:#1B7A46}",
         ".ccs-admcopy{margin:8px 0 0}",
         ".ccs-admcopy .mut{font-size:10.6px;color:var(--ccs-mut,#5B675F);line-height:1.5;margin-bottom:4px}",
+        ".ccs-admcopy .ccs-admta{min-height:56px}",
         "@media(prefers-reduced-motion:reduce){.ccs-adm,.ccs-gate{transition:none}}"
       ].join("");
       var st = document.createElement("style");
@@ -5381,8 +5415,292 @@
       (document.head || document.documentElement).appendChild(st);
     }
 
-    return { init: init, open: function () { openConsole(); }, gate: showGate, sha256: sha256 };
+    /* 관리자 UI 는 앱 패널과 무관한 전체 화면 호스트에 그린다(일반 화면과 완전 분리) */
+    function host() {
+      var h = document.getElementById("ccsAdmHost");
+      if (!h) {
+        h = el("div", "ccs-admhost notranslate");
+        h.id = "ccsAdmHost";
+        h.setAttribute("translate", "no");
+        document.body.appendChild(h);
+      }
+      return h;
+    }
+    function hostOn() {
+      var h = host();
+      var any = !!(h.querySelector(".ccs-gate.on") || h.querySelector(".ccs-adm.on"));
+      h.classList.toggle("on", any);
+    }
+
+    /* ── 잠금 입력창 ── */
+    function showGate(msg) {
+      var panel = host();
+      var left = lockLeft();
+      var fl = failsNow();
+      var log = recentLog(3);
+      if (!gate || !gate.parentNode) {
+        gate = el("div", "ccs-gate on ccs-gate2");
+        panel.appendChild(gate);
+      }
+      gate.classList.add("on");
+      panel.classList.add("on");
+      gate.innerHTML =
+        '<div class="ccs-gatebox ccs-gatebox2">' +
+        '<div class="ccs-gateh"><b>🛡️ 관리자 모드</b><span class="ccs-sectag">평세 전용</span>' +
+        '<button type="button" class="ccs-gatex" aria-label="닫기">✕</button></div>' +
+        '<p class="ccs-gatep">' + (left > 0
+          ? '<b class="bad">잠겼습니다 · <span id="capAdmLeft">' + clock(left) + '</span> 후 다시 시도</b>'
+          : (msg ? '<b class="bad">' + esc(msg) + '</b>' : '관리자 암호를 입력하세요.')) + '</p>' +
+        '<input id="capAdmPw" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••••"' +
+        (left > 0 ? " disabled" : "") + '>' +
+        '<div class="ccs-gateacts"><button type="button" class="p" id="capAdmGo"' + (left > 0 ? " disabled" : "") + '>' +
+        (left > 0 ? "잠김" : "들어가기") + "</button></div>" +
+        '<div class="ccs-gatest" id="capAdmSt">' + (left > 0 ? "" : "남은 시도 " + Math.max(0, MAXFAIL - fl) + "회") + "</div>" +
+        '<div class="ccs-seclog">' + (log.length ? "최근 기록\n" + esc(logLine(log)) : "침입 시도 기록 없음") + "</div>" +
+        "</div>";
+
+      var pw = $("#capAdmPw", gate), st = $("#capAdmSt", gate);
+
+      function tick() {
+        var l = lockLeft(), box = $("#capAdmLeft", gate);
+        if (l <= 0) {
+          if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+          showGate("");
+          return;
+        }
+        if (box) box.textContent = clock(l);
+      }
+      if (left > 0) {
+        if (clockTimer) clearInterval(clockTimer);
+        clockTimer = setInterval(tick, 1000);
+      }
+
+      function go() {
+        if (lockLeft() > 0) { showGate(""); return; }
+        var v = String(pw.value == null ? "" : pw.value).trim();
+        if (!v) { st.textContent = "암호를 입력해 주세요."; return; }
+        st.textContent = "확인 중…";
+        verifyPw(v, function (ok) {
+          if (lockLeft() > 0) { showGate(""); return; }
+          if (ok) {
+            onOk();
+            sessionStart();
+            lastReason = "";
+            pw.value = "";
+            if (gate) gate.classList.remove("on");
+            try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+            openConsole();
+          } else {
+            onFail();
+            pw.value = "";
+            showGate(lockLeft() > 0 ? "" : "암호가 맞지 않습니다.");
+            try { var p2 = $("#capAdmPw", gate); if (p2) p2.focus(); } catch (e) {}
+          }
+        });
+      }
+      $("#capAdmGo", gate).addEventListener("click", go);
+      pw.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      $(".ccs-gatex", gate).addEventListener("click", function () { gate.classList.remove("on"); hostOn(); });
+      if (left <= 0) setTimeout(function () { try { pw.focus(); } catch (e) {} }, 60);
+    }
+
+    /* ── 관리자 화면 (일반 화면과 100% 구분되는 금색 ADMIN 프레임) ── */
+    function startClock() {
+      if (clockTimer) clearInterval(clockTimer);
+      clockTimer = setInterval(function () {
+        var c = document.getElementById("capAdmClock");
+        if (!c) return;
+        var l = SESS.exp - nowMs();
+        if (l <= 0) { c.textContent = "잠금"; c.classList.add("bad"); return; }
+        c.textContent = clock(l);
+        c.classList.toggle("warn", l < 120000);
+      }, 1000);
+    }
+
+    function openConsole() {
+      if (!sessionOk()) { showGate("다시 인증하세요."); return; }
+      sessionTouch();
+      if (view && view.parentNode) { view.classList.add("on"); startClock(); return; }
+      var panel = host();
+      if (gate) gate.classList.remove("on");
+      panel.classList.add("on");
+      view = el("div", "ccs-adm on ccs-admv2");
+      view.id = "ccsAdmView";
+      view.innerHTML =
+        '<div class="ccs-adminbar">' +
+        '<b>🛡️ ADMIN MODE</b><i>평세 전용</i>' +
+        '<span class="ccs-admclock" id="capAdmClock">' + clock(IDLEMS) + "</span>" +
+        '<button type="button" class="ccs-adminx" id="capAdmOut" aria-label="관리자 로그아웃" title="로그아웃">✕</button>' +
+        "</div>" +
+        '<div class="ccs-admtabs" role="tablist">' +
+        '<button type="button" class="on" data-at="ctl" role="tab">① 제어</button>' +
+        '<button type="button" data-at="upd" role="tab">② 업데이트</button>' +
+        '<button type="button" data-at="key" role="tab">③ 키</button></div>' +
+        '<div class="ccs-admbody">' +
+        '<section class="ccs-admsec on" data-as="ctl"></section>' +
+        '<section class="ccs-admsec" data-as="upd"></section>' +
+        '<section class="ccs-admsec" data-as="key"></section>' +
+        "</div>";
+      panel.appendChild(view);
+
+      /* 로그아웃 = 메모리 토큰 즉시 파기 */
+      $("#capAdmOut", view).addEventListener("click", function () {
+        logOnly("ok", "로그아웃");
+        purge();
+      });
+      $$("[data-at]", view).forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (!guard()) return;
+          tab = b.getAttribute("data-at");
+          $$("[data-at]", view).forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+          $$("[data-as]", view).forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-as") === tab); });
+        });
+      });
+
+      /* 모든 동작 전에 세션 재검증 — DOM/localStorage 조작으로 띄운 창은 여기서 즉시 잠긴다 */
+      ["click", "keydown", "submit"].forEach(function (ev) {
+        view.addEventListener(ev, function (e) {
+          if (!guard()) { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} }
+        }, true);
+      });
+      view.addEventListener("input", function () { sessionTouch(); }, true);
+
+      buildCtl($('[data-as="ctl"]', view));
+      buildUpd($('[data-as="upd"]', view));
+      buildKey($('[data-as="key"]', view));
+      appendSecLog($('[data-as="ctl"]', view));
+      startClock();
+    }
+
+    function appendSecLog(sec) {
+      if (!sec) return;
+      var box = el("div", "ccs-admsec2");
+      box.innerHTML =
+        '<div class="ccs-admh">보안 로그 · 이 기기</div>' +
+        '<div class="ccs-admlog">' + esc(logLine(recentLog(6))) + "</div>" +
+        '<div class="ccs-admacts"><button type="button" id="capAdmLockNow">지금 잠그기</button>' +
+        '<button type="button" id="capAdmLogClear">기록 지우기</button></div>';
+      sec.appendChild(box);
+      $("#capAdmLockNow", box).addEventListener("click", function () {
+        if (!guard()) return;
+        sessionEnd();
+        purge();
+      });
+      $("#capAdmLogClear", box).addEventListener("click", function () {
+        if (!guard()) return;
+        var o = secRead();
+        o.log = [];
+        secWrite(o);
+        flash(box, "보안 기록을 지웠습니다.");
+      });
+    }
+
+    function statusHTML() {
+      var k = G ? G.keys() : { gemini: "", groq: "", or: "" };
+      var c = G ? G.cfg() : {};
+      var n = 0;
+      try { n = Object.keys(localStorage).length; } catch (e) {}
+      var left = lockLeft();
+      var rows = [
+        ["앱", A.app],
+        ["화면", (location.protocol === "pickle:" ? "피클 미니앱" : (location.host || "로컬"))],
+        ["무료 키", [k.gemini ? "Gemini" : "", k.groq ? "Groq" : "", k.or ? "OpenRouter" : ""].filter(Boolean).join(" · ") || "없음(무키 엔진)"],
+        ["앱 서버", (G && G.endpoint()) ? "연결" : "없음"],
+        ["동적 설정", [c.notice ? "공지" : "", c.accent ? "색" : "", c.hideGen ? "탭 숨김" : ""].filter(Boolean).join(" · ") || "기본"],
+        ["기기 저장", n + "개 항목"],
+        ["보안", left > 0 ? ("🔒 잠금 " + clock(left) + " 남음") : ("실패 " + failsNow() + "/" + MAXFAIL + " · 세션 " + clock(SESS.exp - nowMs()))]
+      ];
+      return '<div class="ccs-admst">' + rows.map(function (r) {
+        return "<div><span>" + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>";
+      }).join("") + "</div>";
+    }
+
+    /* ── 앱에 붙이기 ── */
+    function mount() {
+      if (!A || A._bound) return;
+      A._bound = true;
+      bindEntry();
+      try {
+        window.addEventListener("pagehide", function () { sessionEnd(); });
+        window.addEventListener("beforeunload", function () { sessionEnd(); });
+      } catch (e) {}
+      /* 개발자 도구로 관리자 창(DOM)만 끼워 넣는 시도 — 즉시 제거하고 잠근다 */
+      try {
+        if (window.MutationObserver) {
+          var mo = new MutationObserver(function (list) {
+            if (sessionOk()) return;
+            for (var i = 0; i < list.length; i++) {
+              var nodes = list[i].addedNodes || [];
+              for (var j = 0; j < nodes.length; j++) {
+                var n = nodes[j];
+                if (!n || n.nodeType !== 1) continue;
+                var hit = (n.id === "ccsAdmView") ||
+                  (n.classList && (n.classList.contains("ccs-adm") || n.classList.contains("ccs-adminbar")));
+                if (!hit && n.querySelector) hit = !!n.querySelector("#ccsAdmView, .ccs-adminbar");
+                if (hit) {
+                  try { if (n.parentNode) n.parentNode.removeChild(n); } catch (e) {}
+                  logOnly("tamper", "DOM 변조 시도 차단");
+                  showGate("보안: 인증 없이 관리자 화면을 열 수 없습니다.");
+                  return;
+                }
+              }
+            }
+          });
+          mo.observe(document.body, { childList: true, subtree: true });
+        }
+      } catch (e) {}
+      if (watchTimer) clearInterval(watchTimer);
+      watchTimer = setInterval(function () {
+        var v = document.getElementById("ccsAdmView");
+        if (SESS.tok && !sessionOk()) {
+          var idle = nowMs() >= SESS.exp;
+          purge();
+          logOnly(idle ? "idle" : "tamper", idle ? "15분 무동작 자동 잠금" : "세션 서명 불일치");
+          showGate(idle ? "15분 무동작으로 잠갔습니다. 다시 인증하세요." : "");
+          return;
+        }
+        if (v && !sessionOk()) {
+          purge();
+          showGate("세션이 없습니다. 다시 인증하세요.");
+        }
+      }, 4000);
+    }
+
+    function init(o) {
+      A = o || {};
+      G = (typeof CCSGEN !== "undefined" && CCSGEN) ? CCSGEN : (window.CCSGEN || null);
+      A.app = A.app || (G ? G.app() : "앱");
+      A.key = A.key || (G ? G.keyId() : "app");
+      A.repo = A.repo || "";
+      A.branch = A.branch || "main";
+      A.files = A.files || ["index.html"];
+      A.panelSel = A.panelSel || A.panel || "#ccsPanel";
+      if (typeof A.panel === "string") A.panel = null;
+      SALT = String(A.salt || ("ccv2." + A.key + ".7c1f9a4e5b8d2036"));
+      HASHPBK = String(A.hash || "");
+      HASHJS = String(A.hashJs || "");
+      /* 예전 버전이 남긴 '관리자 통과' 표시를 지운다(위조 가능한 저장값은 쓰지 않는다) */
+      try {
+        Object.keys(sessionStorage).forEach(function (k) {
+          if (k.indexOf("cap.adm.") === 0) sessionStorage.removeItem(k);
+        });
+      } catch (e) {}
+      injectCss();
+      var start = function () { mount(); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+      else start();
+    }
+
+    return {
+      init: init,
+      open: function () { if (sessionOk()) openConsole(); else showGate(""); },
+      gate: showGate,
+      isOpen: function () { return sessionOk(); },
+      logout: function () { sessionEnd(); purge(); },
+      sha256: sha256
+    };
   })();
+
 
 
   function chatNode(m) {
@@ -5447,7 +5765,7 @@
 
 
 
-  /* 관리자 모드(SHA-256 해시 비교) — 일반 화면에는 나타나지 않는다 */
+  /* 관리자 모드 v2 — 일반 화면에 버튼 없음. 로고/타이틀 5회 탭 또는 ?adm=1 → 암호 인증 */
   CCADM.init({
     app: "돈줄스캐너",
     key: "donjul",
@@ -5455,7 +5773,10 @@
     branch: "main",
     files: ["index.html", "app.js"],
     panelSel: "#v-help",
-    btn: document.getElementById("capAdmBtn")
+    targets: [".brand", ".ccs-gtitle"],
+    salt: "ccv2.donjul.7c1f9a4e5b8d2036",
+    hash: "38a9decda99b77e981d8b2206c2316f92f3f4426071ea0f8f5acfc021d6f9a00",
+    hashJs: "c6cadca499b5f64ebc305779b1d30f3e8019e6a73cb62d7af5adb2f5df6bea2a"
   });
 
   /* 2모드 초기화 — 탭1 앱 고객센터(기존 그대로) · 탭2 ✨ 일반 AI */

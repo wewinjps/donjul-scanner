@@ -6,19 +6,145 @@
      · 그 밖(일반 브라우저 주소창, 주소 복사, 바탕화면 바로가기, ?invite 없음)은 차단 화면만.
    2단계 · 방 입장 비밀번호
      · 1단계를 통과해도 바로 열리지 않고 "🔒 방 입장 비밀번호를 입력하세요" 화면을 한 번 더 띄운다.
-     · 기본값 DONJUL_ROOM_PW(1004). 관리자 화면에서 이 브라우저 기준으로 바꿀 수 있다.
-   3 · 관리자 PIN(기본 100458)은 어느 화면에서든 통과한다(대표님 본인용).
+     · 기본 방 비밀번호는 해시(DONJUL_SEC.roomHash)로만 둔다. 관리자 화면에서 이 브라우저 기준으로 바꿀 수 있다.
+   3 · 관리자 PIN(해시 검증)은 어느 화면에서든 통과한다(대표님 본인용).
    ※ 통과 기록은 sessionStorage 에만 남는다(창/탭을 닫으면 초기화). localStorage 영구 저장 없음.
    ※ 실명·연락처는 어디에도 넣지 않는다.
 */
 (function () {
   'use strict';
 
-  /* ── 설정 ─────────────────────────────────────────────── */
+  /* ── 설정 (평문 PIN 없음 — 솔트 + 반복 해시로만 비교) ───── */
+  var SEC = window.DONJUL_SEC || {};
+  var SALT = String(SEC.salt || 'ccv2.donjul.7c1f9a4e5b8d2036');
+  var ITER_PBK = parseInt(SEC.iterPbk || 200000, 10) || 200000;
+  var ITER_JS = parseInt(SEC.iterJs || 3000, 10) || 3000;
+  var ADMIN_H = String(SEC.adminHash || ''), ADMIN_J = String(SEC.adminHashJs || '');
+  var ROOM_H = String(SEC.roomHash || ''), ROOM_J = String(SEC.roomHashJs || '');
   var CFG_TOKEN = String(window.DONJUL_INVITE || 'donjul-vip-2026');
-  var CFG_PW = String(window.DONJUL_ROOM_PW || '1004');
   var CFG_ROOM_ON = window.DONJUL_ROOM_ON !== false;
-  var PIN = String(window.DONJUL_ADMIN_PIN || '100458').replace(/\D/g, '');
+  var MAXFAIL = 5, LOCKMS = 15 * 60 * 1000, IDLEMS = 15 * 60 * 1000;
+
+  /* ── 해시 도구 ─────────────────────────────────────────── */
+  function sha256(ascii) {
+    function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+    var mathPow = Math.pow, maxWord = mathPow(2, 32), result = "", words = [], asciiBitLength = ascii.length * 8;
+    var hash = sha256.h = sha256.h || [], k = sha256.k = sha256.k || [], primeCounter = k.length;
+    var isComposite = {};
+    for (var candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (var i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+        k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    ascii += "\x80";
+    while (ascii.length % 64 - 56) ascii += "\x00";
+    for (i = 0; i < ascii.length; i++) {
+      var j = ascii.charCodeAt(i);
+      if (j >> 8) return "";
+      words[i >> 2] |= j << ((3 - i) % 4) * 8;
+    }
+    words[words.length] = ((asciiBitLength / maxWord) | 0);
+    words[words.length] = (asciiBitLength);
+    for (j = 0; j < words.length;) {
+      var w = words.slice(j, j += 16), oldHash = hash;
+      hash = hash.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var w15 = w[i - 15], w2 = w[i - 2];
+        var a = hash[0], e = hash[4];
+        var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+          (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] +
+            (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+        var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(temp1 + temp2) | 0].concat(hash);
+        hash[4] = (hash[4] + temp1) | 0;
+      }
+      for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    for (i = 0; i < 8; i++) {
+      for (j = 3; j + 1; j--) {
+        var b = (hash[i] >> (j * 8)) & 255;
+        result += ((b < 16) ? 0 : "") + b.toString(16);
+      }
+    }
+    return result;
+  }
+  function hexbuf(buf) {
+    var a = new Uint8Array(buf), h = "";
+    for (var i = 0; i < a.length; i++) h += ("0" + a[i].toString(16)).slice(-2);
+    return h;
+  }
+  function jsHash(pw) {
+    var x = SALT + "|" + String(pw);
+    for (var i = 0; i < ITER_JS; i++) x = sha256(x);
+    return x;
+  }
+  function digest(pw, hHex, jHex, cb) {
+    var s = String(pw == null ? "" : pw).replace(/\s+/g, "");
+    var c = window.crypto && window.crypto.subtle;
+    if (c && window.isSecureContext && window.TextEncoder) {
+      try {
+        c.importKey("raw", new TextEncoder().encode(s), "PBKDF2", false, ["deriveBits"]).then(function (k) {
+          return c.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(SALT), iterations: ITER_PBK, hash: "SHA-256" }, k, 256);
+        }).then(function (b) { cb(!!hHex && hexbuf(b) === hHex); },
+                function () { cb(!!jHex && jsHash(s) === jHex); });
+        return;
+      } catch (e) {}
+    }
+    setTimeout(function () { cb(!!jHex && jsHash(s) === jHex); }, 0);
+  }
+  function pinHash(pw, cb) { digest(pw, ADMIN_H, ADMIN_J, cb); }
+
+  /* ── 무작위 대입 방어 (이 브라우저 · 관리자 PIN) ─────────── */
+  var K_SEC = 'djs.sec';
+  function secGet() { try { var j = JSON.parse(lsGet(K_SEC) || '{}'); return (j && typeof j === 'object') ? j : {}; } catch (e) { return {}; } }
+  function secSet(o) { try { lsSet(K_SEC, JSON.stringify(o)); } catch (e) {} }
+  function num(v) { var n = parseInt(v, 10); return isFinite(n) && n > 0 ? n : 0; }
+  function lockLeft() { return Math.max(0, num(secGet().u) - Date.now()); }
+  function clock(ms) { ms = Math.max(0, ms | 0); var m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000); return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+  function pushLog(o, kind, note) {
+    var log = Array.isArray(o.log) ? o.log : [];
+    log.unshift({ t: new Date().toISOString(), k: kind, f: num(o.f), n: String(note || '') });
+    o.log = log.slice(0, 10);
+  }
+  function secFail() {
+    var o = secGet(), f = num(o.f) + 1, ms = 0;
+    o.f = f;
+    if (f >= MAXFAIL) {
+      var r = num(o.r) + 1;
+      ms = Math.min(240 * 60000, LOCKMS * Math.pow(2, r - 1));
+      o.r = r; o.u = Date.now() + ms; o.f = 0;
+      pushLog(o, 'lock', Math.round(ms / 60000) + '분 잠금');
+    } else pushLog(o, 'fail', '실패 ' + f + '회');
+    secSet(o);
+    return ms;
+  }
+  function secOk() { var o = secGet(); o.f = 0; o.u = 0; pushLog(o, 'ok', '인증'); secSet(o); }
+  function secLogText(n) {
+    var l = secGet().log;
+    if (!Array.isArray(l) || !l.length) return '침입 시도 기록 없음';
+    return l.slice(0, n || 3).map(function (e) {
+      var d = new Date(String(e.t || '')), when = isNaN(d.getTime()) ? '' : ((d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2));
+      var tag = e.k === 'lock' ? '🔒 잠금' : (e.k === 'ok' ? '✅ 인증' : '❌ 실패');
+      return when + ' ' + tag + (e.n ? ' · ' + e.n : '');
+    }).join('\n');
+  }
+
+  /* ── 세션: 통과 표시는 이 창(sessionStorage)에만, 15분이면 만료 ── */
+  function sessStamp() { return String(Date.now()); }
+  function roomMarker(h) { return 'ok.' + String(h).slice(0, 12); }
+  function sessionAlive(k, marker) {
+    try {
+      var v = sessionStorage.getItem(k);
+      if (!v) return false;
+      var p = v.split('|');
+      if (p[0] !== marker) return false;
+      return (Date.now() - num(p[1])) < IDLEMS;
+    } catch (e) { return false; }
+  }
+  function sessionSet(k, marker) { try { sessionStorage.setItem(k, marker + '|' + sessStamp()); } catch (e) {} }
+  /* sessionStorage 는 창을 닫으면 브라우저가 비운다(새로고침에는 유지). */
 
   var K_PASS = 'djs.gate.pass';    // 1단계 통과(카톡 인앱) — sessionStorage
   var K_ROOM = 'djs.room.pass';    // 2단계 통과(방 비밀번호) — sessionStorage
@@ -34,10 +160,15 @@
   /* 예전 버전이 localStorage 에 남긴 '영구 입장' 기록을 지운다 */
   try { LEGACY.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
 
-  function roomPw() {
-    var v = lsGet(K_RPW);
-    return (v && String(v).length >= 4) ? String(v) : CFG_PW;
+  /* 방 비밀번호는 해시만 다룬다. 관리자 화면에서 바꾼 값은 이 브라우저에 해시로 저장. */
+  function roomTarget() {
+    try {
+      var j = JSON.parse(lsGet(K_RPW) || '{}');
+      if (j && j.h) return { h: String(j.h), j: String(j.j || '') };
+    } catch (e) {}
+    return { h: ROOM_H, j: ROOM_J };
   }
+  function roomMarkerNow() { return roomMarker(roomTarget().h); }
   function roomOn() {
     if (!CFG_ROOM_ON) return false;
     return lsGet(K_ROFF) !== '1';
@@ -65,11 +196,11 @@
   var tokenOk = !!urlToken && urlToken === CFG_TOKEN;
   var kakao = isKakaoTalk();
   if (tokenOk && kakao) {
-    ssSet(K_PASS, CFG_TOKEN);          // 이 창(세션)에서만 기억
+    sessionSet(K_PASS, CFG_TOKEN);     // 이 창(세션)에서만 기억
     cleanUrl();
   }
-  var outerOk = ssGet(K_PASS) === CFG_TOKEN;
-  var roomOk = ssGet(K_ROOM) === roomPw();
+  var outerOk = sessionAlive(K_PASS, CFG_TOKEN);
+  var roomOk = sessionAlive(K_ROOM, roomMarkerNow());
   var needRoom = outerOk && roomOn() && !roomOk;
 
   if (!outerOk || needRoom) document.documentElement.classList.add('djs-locked');
@@ -85,15 +216,36 @@
     configToken: function () { return CFG_TOKEN; },
 
     /* 2차 잠금(방 입장 비밀번호) — 관리자 화면용 */
-    roomPw: roomPw,
+    roomPw: function () { return null; },            /* 평문은 보관하지 않는다 */
+    roomPwMasked: function () { return '••••'; },
     roomOn: roomOn,
-    configRoomPw: function () { return CFG_PW; },
-    setRoomPw: function (v) {
+    configRoomPw: function () { return null; },
+    setRoomPw: function (v, cb) {
       v = String(v || '').replace(/\D/g, '');
       if (!/^\d{4,8}$/.test(v)) return false;
-      lsSet(K_RPW, v); ssSet(K_ROOM, ''); return true;
+      try {
+        if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+          digest(v, null, null, function () {});
+        }
+      } catch (e) {}
+      /* 두 방식의 해시를 함께 저장한다(보안 화면에서 PBKDF2, 미지원 화면에서 반복 SHA-256) */
+      var done = function (h, j) {
+        try { lsSet(K_RPW, JSON.stringify({ h: h, j: j })); } catch (e) {}
+        try { sessionStorage.removeItem(K_ROOM); } catch (e) {}
+        if (typeof cb === 'function') cb();
+      };
+      var c = window.crypto && window.crypto.subtle;
+      if (c && window.isSecureContext && window.TextEncoder) {
+        c.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits'])
+          .then(function (k) { return c.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(SALT), iterations: ITER_PBK, hash: 'SHA-256' }, k, 256); })
+          .then(function (b) { done(hexbuf(b), jsHash(v)); }, function () { done('', jsHash(v)); });
+      } else done('', jsHash(v));
+      return true;
     },
-    setRoomOn: function (on) { lsSet(K_ROFF, on ? '0' : '1'); if (!on) ssSet(K_ROOM, roomPw()); }
+    setRoomOn: function (on) {
+      lsSet(K_ROFF, on ? '0' : '1');
+      if (!on) sessionSet(K_ROOM, roomMarkerNow()); else { try { sessionStorage.removeItem(K_ROOM); } catch (e) {} }
+    }
   };
 
   if (outerOk && !needRoom) return;
@@ -138,6 +290,7 @@
     + '.djs-gate .dg-err{min-height:15px;font-size:11.5px;color:#ff5d6c}'
     + '.djs-gate .dg-brand{font-size:10px;color:#39434f;font-family:ui-monospace,Menlo,monospace;letter-spacing:.14em}'
     + '.djs-gate .dg-note{font-size:10.5px;color:#4d5a68;line-height:1.6}'
+    + '.djs-gate .dg-log{font-size:10px;color:#4d5a68;line-height:1.55;white-space:pre-wrap;text-align:center;margin-top:3px;font-family:ui-monospace,Menlo,monospace}'
     /* ── 무단 복제·배포 금지 경고 (비밀번호 입력 전에 항상 보이게) ── */
     + '.djs-gate .dg-legal{width:100%;max-width:342px;margin:16px auto 0;text-align:left;'
     + 'border:1px solid rgba(255,93,108,.55);border-left:3px solid #ff5d6c;border-radius:11px;'
@@ -218,22 +371,64 @@
     box.setAttribute('aria-modal', 'true');
     box.innerHTML = inner;
     document.body.appendChild(box);
+    if (lockLeft() > 0) {
+      var inEl = box.querySelector('input'), btEl = box.querySelector('button');
+      /* 첫 버튼은 ✕/입장 등 화면마다 다르므로 입력칸만 잠근다 */
+      if (inEl) { inEl.disabled = true; inEl.placeholder = '잠김 ' + clock(lockLeft()); }
+      var er = box.querySelector('.dg-err');
+      if (er) er.textContent = '보안 잠금 중입니다 · ' + clock(lockLeft()) + ' 후 다시 시도';
+      var t = setInterval(function () {
+        var l = lockLeft();
+        if (!document.getElementById('djsGate')) { clearInterval(t); return; }
+        if (l <= 0) { clearInterval(t); location.reload(); return; }
+        if (inEl) inEl.placeholder = '잠김 ' + clock(l);
+        if (er) er.textContent = '보안 잠금 중입니다 · ' + clock(l) + ' 후 다시 시도';
+      }, 1000);
+    }
     watchViewport();
     fitGate();
     setTimeout(fitGate, 150);
     return box;
   }
 
+  function lockUI() {
+    var box = document.getElementById('djsGate');
+    if (!box) return;
+    var left = lockLeft();
+    var inp = box.querySelector('#djsPin'), er = box.querySelector('.dg-err');
+    if (!inp) return;
+    if (left > 0) {
+      inp.disabled = true;
+      inp.placeholder = '잠김 ' + clock(left);
+      if (er) er.textContent = '보안 잠금 중입니다 · ' + clock(left) + ' 후 다시 시도';
+      if (!box._lockT) {
+        box._lockT = setInterval(function () {
+          var l = lockLeft();
+          if (!document.getElementById('djsGate')) { clearInterval(box._lockT); return; }
+          if (l <= 0) { clearInterval(box._lockT); location.reload(); return; }
+          inp.placeholder = '잠김 ' + clock(l);
+          if (er) er.textContent = '보안 잠금 중입니다 · ' + clock(l) + ' 후 다시 시도';
+        }, 1000);
+      }
+    }
+  }
+
   function answer(box, inputSel, btnSel, check) {
     var err = box.querySelector('.dg-err');
     var input = box.querySelector(inputSel);
+    var busy = false;
     function submit() {
+      if (busy) return;
       var v = String(input.value || '').trim();
-      var r = check(v);
-      if (r === true) { err.textContent = ''; location.reload(); return; }
-      err.textContent = r;
-      input.value = '';
-      try { input.focus(); } catch (e) {}
+      if (lockLeft() > 0) { err.textContent = '잠겼습니다 · ' + clock(lockLeft()) + ' 후 다시 시도해 주세요.'; return; }
+      busy = true;
+      check(v, function (r) {
+        busy = false;
+        if (r === true) { err.textContent = ''; location.reload(); return; }
+        err.textContent = r;
+        input.value = '';
+        try { input.focus(); } catch (e) {}
+      });
     }
     box.querySelector(btnSel).addEventListener('click', submit);
     input.addEventListener('keydown', function (e) {
@@ -264,23 +459,36 @@
       '</div>' +
       '<div class="dg-foot">' +
         '<div class="dg-admin">' +
-          '<input id="dgPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" ' +
+          '<input id="djsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" ' +
             'spellcheck="false" placeholder="관리자 PIN" aria-label="관리자 PIN">' +
-          '<button id="dgGo" type="button">입장</button>' +
+          '<button id="djsPinGo" type="button">입장</button>' +
         '</div>' +
         '<div class="dg-err"></div>' +
-        '<div class="dg-note">앱 운영자(관리자)만 PIN으로 입장할 수 있습니다.</div>' +
+        '<div class="dg-note">앱 운영자(관리자)만 PIN으로 입장할 수 있습니다 · 5회 틀리면 15분 잠깁니다.</div>' +
+        '<div class="dg-log"></div>' +
         '<div class="dg-brand">돈줄스캐너 · DONJULSCANNER</div>' +
       '</div>'
     );
-    answer(box, '#dgPin', '#dgGo', function (v) {
+    answer(box, '#djsPin', '#djsPinGo', function (v, done) {
       var d = v.replace(/\D/g, '');
-      if (d.length < 4) return '관리자 PIN을 입력해 주세요.';
-      if (d !== PIN) return 'PIN이 올바르지 않습니다.';
-      ssSet(K_PASS, CFG_TOKEN);          // 이 창(세션)에서만
-      ssSet(K_ROOM, roomPw());           // 관리자는 2차 잠금도 함께 통과
-      return true;
+      if (d.length < 4) return done('관리자 PIN을 입력해 주세요.');
+      if (lockLeft() > 0) return done('잠겼습니다 · ' + clock(lockLeft()) + ' 후 다시 시도해 주세요.');
+      pinHash(d, function (ok) {
+        if (lockLeft() > 0) return done('잠겼습니다 · ' + clock(lockLeft()) + ' 후 다시 시도해 주세요.');
+        if (!ok) {
+          var ms = secFail();
+          if (ms) { done('PIN을 5회 잘못 입력했습니다. ' + Math.round(ms / 60000) + '분 후 다시 시도해 주세요.'); lockUI(); return; }
+          var left = MAXFAIL - num(secGet().f);
+          return done('PIN이 올바르지 않습니다. (남은 시도 ' + left + '회)');
+        }
+        secOk();
+        sessionSet(K_PASS, CFG_TOKEN);
+        sessionSet(K_ROOM, roomMarkerNow());
+        done(true);
+      });
     });
+    var lg = box.querySelector('.dg-log');
+    if (lg) lg.textContent = secLogText(2);
   }
 
   /* 2단계 차단 — 방 입장 비밀번호 */
@@ -297,21 +505,37 @@
       '<div class="dg-foot">' +
         '<div class="dg-legal">' + LEGAL_COPY + '</div>' +
         '<div class="dg-admin">' +
-          '<input id="dgRoom" type="password" inputmode="numeric" maxlength="8" autocomplete="off" ' +
+          '<input id="djsRoom" type="password" inputmode="numeric" maxlength="8" autocomplete="off" ' +
             'spellcheck="false" placeholder="방 비밀번호" aria-label="방 입장 비밀번호">' +
-          '<button id="dgRoomGo" type="button">입장</button>' +
+          '<button id="djsRoomGo" type="button">입장</button>' +
         '</div>' +
         '<div class="dg-err"></div>' +
         '<div class="dg-note">비밀번호를 모르시면 방 운영자에게 문의해 주세요.</div>' +
         '<div class="dg-brand">돈줄스캐너 · DONJULSCANNER</div>' +
       '</div>'
     );
-    answer(box, '#dgRoom', '#dgRoomGo', function (v) {
+    answer(box, '#djsRoom', '#djsRoomGo', function (v, done) {
       var d = v.replace(/\D/g, '');
-      if (!d) return '방 비밀번호를 입력해 주세요.';
-      if (d === PIN) { ssSet(K_ROOM, roomPw()); return true; }   // 관리자 PIN
-      if (d === roomPw()) { ssSet(K_ROOM, roomPw()); return true; }
-      return '비밀번호가 올바르지 않습니다.';
+      if (!d) return done('방 비밀번호를 입력해 주세요.');
+      var t = roomTarget();
+      digest(d, t.h, t.j, function (ok) {
+        if (ok) { sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
+        pinHash(d, function (isAdmin) {
+          if (isAdmin) { sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
+          var o = secGet(), f = num(o.f) + 1;
+          o.f = f;
+          if (f >= MAXFAIL * 2) {
+            o.f = 0;
+            o.u = Date.now() + LOCKMS;
+            pushLog(o, 'lock', '방 비밀번호 15분 잠금');
+            secSet(o);
+            return done('여러 번 잘못 입력했습니다. 15분 후 다시 시도해 주세요.');
+          }
+          pushLog(o, 'fail', '방 비밀번호 ' + f + '회');
+          secSet(o);
+          done('비밀번호가 올바르지 않습니다.');
+        });
+      });
     });
   }
 
