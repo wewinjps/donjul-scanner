@@ -4020,7 +4020,7 @@
     var PK = "captain_gen_provider", KK = "captain_gen_key", EK = "captain_gen_endpoint";
     var HK = "captain_gen_last", CK = "captain_gen_log";
     var GK = "mas.keys", GQ = "mas.groqKey", GE = "mas.orKey";     /* 캡틴 AI 와 같은 키 저장소 */
-    var O = null, mode = "svc", view = null, logEl = null, emptyEl = null, inEl = null, rows = [];
+    var O = null, mode = "svc", screen = null, logEl = null, emptyEl = null, inEl = null, rows = [];
 
     var SYS = "당신은 한국어로 답하는 친절하고 정확한 AI 비서입니다. 일상·업무·번역·글쓰기·요약·설명 등 폭넓은 질문에 " +
       "군더더기 없이 답하세요. 모르는 것은 모른다고 말하고, 의료·법률·투자 같은 민감한 판단은 일반적인 정보로만 설명한 뒤 전문가 상담을 권하세요. " +
@@ -4281,8 +4281,7 @@
     }
 
     var CSS = [
-      "#ccsGenView{display:none;flex-direction:column;min-height:0;flex:1 1 auto;overflow:hidden;background:var(--ccs-card,var(--card,#fff))}",
-      "#ccsGenView.on{display:flex}",
+      /* 앱 안 모드 바(탭) — 고객센터 패널 안 */
       ".ccs-modes{display:flex;gap:5px;padding:8px 10px 7px;background:var(--ccs-card,var(--card,#fff));border-bottom:1px solid var(--ccs-line,var(--line,#E3DAC7));flex:0 0 auto}",
       ".ccs-modes button{flex:1 1 0;min-width:0;height:33px;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,var(--paper-2,#F7F3E9)));color:var(--ccs-ink,var(--ink,#14211B));border-radius:10px;font-family:inherit;font-size:11.5px;font-weight:800;line-height:1;cursor:pointer;margin:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}",
       ".ccs-modes button.on{background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff);border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.10)}",
@@ -4290,53 +4289,75 @@
       ".ccs-gm .ccs-tabs,.ccs-gm .ccs-view,.ccs-gm .ccs-chips,.ccs-gm .ccs-form,"
         + ".ccs-gm #ccsForm,.ccs-gm #ccsBody,.ccs-gm .ccs-inrow,.ccs-gm #ccsChips,.ccs-gm #ccsSettings,"
         + ".ccs-gm .ccs-foot{display:none!important}",
-      /* 넓은 대화창 — 떠 있는 패널일 때만 화면을 크게 쓴다 */
-      ".ccs-gm.tall{height:min(88vh,780px);max-height:calc(100vh - 16px)}",
-      /* ── 상단 바 ── */
-      ".ccs-gtop{display:flex;align-items:center;gap:6px;height:46px;padding:0 8px 0 13px;border-bottom:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
-      ".ccs-gtop b{font-size:13.5px;font-weight:800;letter-spacing:-.02em;color:var(--ccs-ink,var(--ink,#14211B));white-space:nowrap}",
-      ".ccs-gtop i{flex:1 1 auto;min-width:0;font-style:normal;font-size:10.5px;color:var(--ccs-mut,var(--muted,#5B675F));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:2px}",
-      ".ccs-gico{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:10px;background:none;color:var(--ccs-mut,var(--muted,#5B675F));font-size:15px;line-height:1;cursor:pointer;margin:0;padding:0;display:grid;place-items:center}",
+      /* ── 전체 화면 일반 AI (캡틴 AI 본체와 같은 한 화면) ── */
+      "#ccsGenScreen{position:fixed;inset:0;z-index:2147482900;display:none;flex-direction:column;overflow:hidden;"
+        + "background:var(--ccs-card,var(--card,#fff));color:var(--ccs-ink,var(--ink,#14211B));"
+        + "padding-top:env(safe-area-inset-top);font-family:inherit}",
+      "#ccsGenScreen.on{display:flex}",
+      "body.ccs-gs-lock{overflow:hidden!important}",
+      "#ccsGenScreen .ccs-gtop{display:flex;align-items:center;gap:7px;height:54px;padding:0 10px 0 8px;flex:0 0 auto;"
+        + "border-bottom:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff))}",
+      ".ccs-gback{flex:0 0 auto;height:34px;padding:0 11px 0 8px;border:0;border-radius:10px;background:none;"
+        + "color:var(--ccs-brand,var(--teal-d,#0A5B55));font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;margin:0;line-height:1;white-space:nowrap}",
+      ".ccs-gback:active{background:var(--ccs-soft,var(--surface-2,#F7F3E9))}",
+      ".ccs-gtitle{flex:1 1 auto;min-width:0;text-align:center;font-size:13.5px;font-weight:800;letter-spacing:-.02em;"
+        + "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ccs-ink,var(--ink,#14211B))}",
+      ".ccs-gsvc{flex:0 0 auto;height:32px;padding:0 11px;border:1px solid var(--ccs-line,var(--line,#E3DAC7));border-radius:999px;"
+        + "background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));font-family:inherit;"
+        + "font-size:11px;font-weight:800;cursor:pointer;margin:0;line-height:1;white-space:nowrap}",
+      ".ccs-gsvc:active{background:var(--ccs-chip,var(--mint,#E8F0EA))}",
+      ".ccs-gico{flex:0 0 auto;width:34px;height:34px;border:0;border-radius:10px;background:none;color:var(--ccs-mut,var(--muted,#5B675F));"
+        + "font-size:15px;line-height:1;cursor:pointer;margin:0;padding:0;display:grid;place-items:center}",
       ".ccs-gico:active{background:var(--ccs-soft,var(--surface-2,#F7F3E9))}",
-      ".ccs-gico.on{color:var(--ccs-brand,var(--teal-d,#0A5B55))}",
-      /* ── 대화창 ── */
-      ".ccs-genlog{flex:1 1 auto;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:14px;min-height:120px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
-      ".ccs-gempty{flex:1 1 auto;display:grid;place-items:center;padding:0 0 8vh;font-size:14px;font-weight:700;color:var(--ccs-mut,var(--muted,#5B675F));opacity:.62;text-align:center}",
+      /* 대화창 */
+      ".ccs-genlog{flex:1 1 auto;overflow-y:auto;padding:18px 16px 8px;display:flex;flex-direction:column;gap:15px;"
+        + "min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
+      ".ccs-gempty{flex:1 1 auto;display:grid;place-items:center;padding:0 0 10vh;font-size:15px;font-weight:700;"
+        + "color:var(--ccs-mut,var(--muted,#5B675F));opacity:.55;text-align:center}",
       ".ccs-genmsg{display:flex;max-width:100%;flex:0 0 auto}",
       ".ccs-genmsg.me{justify-content:flex-end}",
-      ".ccs-genbub{max-width:100%;padding:0 1px;font-size:13px;line-height:1.72;word-break:keep-all;overflow-wrap:anywhere;color:var(--ccs-ink,var(--ink,#14211B));background:none;border:0}",
-      ".ccs-genmsg.ai .ccs-genbub{max-width:100%}",
-      ".ccs-genmsg.me .ccs-genbub{max-width:min(84%,320px);padding:9px 13px;border-radius:17px;border-bottom-right-radius:6px;background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff)}",
+      ".ccs-genbub{max-width:100%;padding:0 1px;font-size:13.6px;line-height:1.75;word-break:keep-all;overflow-wrap:anywhere;"
+        + "color:var(--ccs-ink,var(--ink,#14211B));background:none;border:0}",
+      ".ccs-genmsg.me .ccs-genbub{max-width:min(84%,320px);padding:10px 14px;border-radius:18px;border-bottom-right-radius:6px;"
+        + "background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff)}",
       ".ccs-genbub b{font-weight:800}",
-      ".ccs-genbub code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:rgba(127,127,127,.16);border-radius:4px;padding:1px 4px}",
+      ".ccs-genbub code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:rgba(127,127,127,.16);border-radius:4px;padding:1px 4px}",
       ".ccs-genbub .ccs-gnote{display:block;margin-top:8px;font-size:11px;color:var(--ccs-mut,var(--muted,#5B675F));line-height:1.55}",
       ".ccs-genbub a{color:var(--ccs-brand,var(--teal-d,#0A5B55));font-weight:800;text-decoration:underline}",
-      ".ccs-genbub .ccs-gact{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}",
-      ".ccs-genbub .ccs-gact button,.ccs-genbub .ccs-gact a{flex:0 0 auto;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;padding:6px 10px;font-family:inherit;font-size:11px;font-weight:800;text-decoration:none;cursor:pointer;margin:0;line-height:1.2}",
+      ".ccs-genbub .ccs-gact{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}",
+      ".ccs-genbub .ccs-gact button,.ccs-genbub .ccs-gact a{flex:0 0 auto;border:1px solid var(--ccs-line,var(--line,#E3DAC7));"
+        + "background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;"
+        + "padding:7px 11px;font-family:inherit;font-size:11.5px;font-weight:800;text-decoration:none;cursor:pointer;margin:0;line-height:1.2}",
       ".ccs-genbub .ccs-gact .p{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);border-color:transparent}",
-      /* ── 입력창 ── */
-      ".ccs-genform{display:flex;gap:7px;align-items:flex-end;padding:9px 11px calc(11px + env(safe-area-inset-bottom));border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
-      ".ccs-genform input{flex:1;min-width:0;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:19px;padding:11px 14px;font-family:inherit;font-size:13px;line-height:1.3;outline:none;margin:0;-webkit-appearance:none}",
+      /* 입력창 */
+      ".ccs-genform{display:flex;gap:8px;align-items:flex-end;padding:10px 12px calc(12px + env(safe-area-inset-bottom));"
+        + "border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
+      ".ccs-genform input{flex:1;min-width:0;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));"
+        + "color:var(--ccs-ink,var(--ink,#14211B));border-radius:21px;padding:12px 15px;font-family:inherit;font-size:13.5px;"
+        + "line-height:1.3;outline:none;margin:0;-webkit-appearance:none}",
       ".ccs-genform input:focus{border-color:var(--ccs-brand,var(--teal-d,#0A5B55));background:var(--ccs-card,var(--card,#fff))}",
-      ".ccs-genform button{flex:0 0 auto;width:38px;height:38px;border:0;border-radius:50%;background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));color:var(--ccs-on,#fff);font-size:16px;font-weight:800;cursor:pointer;margin:0;padding:0;line-height:1}",
-      /* ── 무료 키 시트 ── */
-      ".ccs-genkey{display:none;padding:12px 13px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-card,var(--card,#fff));flex:0 0 auto;max-height:56vh;overflow-y:auto}",
+      ".ccs-genform button{flex:0 0 auto;width:42px;height:42px;border:0;border-radius:50%;background:var(--ccs-brand,var(--teal-d,var(--green,#123A2E)));"
+        + "color:var(--ccs-on,#fff);font-size:17px;font-weight:800;cursor:pointer;margin:0;padding:0;line-height:1}",
+      /* 무료 키 시트 */
+      ".ccs-genkey{display:none;padding:13px 14px calc(13px + env(safe-area-inset-bottom));border-top:1px solid var(--ccs-line,var(--line,#E3DAC7));"
+        + "background:var(--ccs-card,var(--card,#fff));flex:0 0 auto;max-height:60vh;overflow-y:auto}",
       ".ccs-genkey.on{display:block}",
       ".ccs-genkey h4{margin:0 0 5px;font-size:12.5px;font-weight:800;color:var(--ccs-ink,var(--ink,#14211B))}",
       ".ccs-genkey p{margin:0 0 9px;font-size:10.8px;line-height:1.55;color:var(--ccs-mut,var(--muted,#5B675F))}",
       ".ccs-genprov{display:flex;gap:6px;margin:0 0 9px}",
-      ".ccs-genprov button{flex:1;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;padding:7px 4px;font-family:inherit;font-size:10.6px;font-weight:800;cursor:pointer;margin:0}",
+      ".ccs-genprov button{flex:1;border:1px solid var(--ccs-line,var(--line,#E3DAC7));background:var(--ccs-soft,var(--surface-2,#F7F3E9));"
+        + "color:var(--ccs-ink,var(--ink,#14211B));border-radius:9px;padding:7px 4px;font-family:inherit;font-size:10.6px;font-weight:800;cursor:pointer;margin:0}",
       ".ccs-genprov button.on{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);border-color:transparent}",
-      ".ccs-genkey input{width:100%;border:1px solid var(--ccs-line,var(--line,#E3DAC7));border-radius:10px;padding:9px 10px;font-family:inherit;font-size:12px;background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));margin:0 0 8px;-webkit-appearance:none}",
+      ".ccs-genkey input{width:100%;border:1px solid var(--ccs-line,var(--line,#E3DAC7));border-radius:10px;padding:9px 10px;"
+        + "font-family:inherit;font-size:12px;background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));margin:0 0 8px;-webkit-appearance:none}",
       ".ccs-genacts{display:flex;gap:6px}",
       ".ccs-genacts button{flex:1;border:0;border-radius:9px;padding:9px 6px;font-family:inherit;font-size:11.8px;font-weight:800;cursor:pointer;margin:0}",
       ".ccs-genacts .s{background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff)}",
       ".ccs-genacts .c{background:var(--ccs-soft,var(--surface-2,#F7F3E9));color:var(--ccs-ink,var(--ink,#14211B));border:1px solid var(--ccs-line,var(--line,#E3DAC7))}",
       ".ccs-genstatus{margin-top:7px;font-size:10.8px;line-height:1.5;color:var(--ccs-mut,var(--muted,#5B675F))}",
-      ".ccs-gask{padding:0 13px 9px;font-size:10.5px;text-align:right;background:var(--ccs-card,var(--card,#fff));flex:0 0 auto}",
-      ".ccs-gask a{color:var(--ccs-brand,var(--teal-d,#0A5B55));text-decoration:none;font-weight:700}",
-      /* ── 공지 배너(관리자 동적 설정) ── */
-      ".ccs-notice{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);font-size:11.5px;line-height:1.45;flex:0 0 auto}",
+      /* 공지 배너(관리자 동적 설정) */
+      ".ccs-notice{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--ccs-brand,var(--teal-d,#0A5B55));color:var(--ccs-on,#fff);"
+        + "font-size:11.5px;line-height:1.45;flex:0 0 auto}",
       ".ccs-notice-t{flex:1;min-width:0;font-weight:700}",
       ".ccs-notice-x{flex:0 0 auto;width:24px;height:24px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:inherit;font-size:12px;cursor:pointer;margin:0;padding:0;line-height:1}",
       "@media(prefers-reduced-motion:reduce){.ccs-modes button:active{transform:none}}"
@@ -4482,19 +4503,40 @@
       return box;
     }
 
+    /* 화면 테마를 앱에서 그대로 가져온다(다크·라이트·앱별 색) */
+    function theme() {
+      if (!screen) return;
+      var src = O.panel || document.getElementById("ccsRoot") || O.host || document.body;
+      var keys = ["--ccs-card", "--ccs-ink", "--ccs-mut", "--ccs-line", "--ccs-soft", "--ccs-brand", "--ccs-on", "--ccs-chip"];
+      try {
+        var cs = getComputedStyle(src);
+        keys.forEach(function (k) {
+          var v = cs.getPropertyValue(k);
+          if (v && v.trim()) screen.style.setProperty(k, v.trim());
+        });
+      } catch (e) {}
+      var c = cfg();
+      if (c.accent) { try { screen.style.setProperty("--ccs-brand", c.accent); } catch (e) {} }
+    }
+
     function build() {
       inject();
-      var host = O.host;
-      view = el("div", "");
-      view.id = "ccsGenView";
-      view.setAttribute("role", "tabpanel");
-      view.setAttribute("aria-label", "General AI");
+      var old = document.getElementById("ccsGenScreen");
+      if (old && old.parentNode) old.parentNode.removeChild(old);
 
-      /* 상단 바 — 캡틴 AI 와 같은 한 줄 */
+      screen = el("div", "");
+      screen.id = "ccsGenScreen";
+      screen.setAttribute("role", "dialog");
+      screen.setAttribute("aria-modal", "true");
+      screen.setAttribute("aria-label", "일반 AI");
+
+      /* 상단: ← 앱으로 · 제목 · 고객센터 · 🔐 */
       var top = el("div", "ccs-gtop");
-      top.innerHTML = "<b>🛡️ 일반 AI</b><i>" + esc(O.app) + "</i>" +
-        '<button type="button" class="ccs-gico" id="ccsGenKeyBtn" aria-label="무료 AI 키" title="무료 AI 키">🔑</button>' +
-        '<button type="button" class="ccs-gico" id="ccsGenNew" aria-label="새 대화" title="새 대화">⟳</button>';
+      top.innerHTML =
+        '<button type="button" class="ccs-gback" id="ccsGenBack" aria-label="앱으로 돌아가기">← 앱으로</button>' +
+        '<b class="ccs-gtitle">✨ 일반 AI</b>' +
+        '<button type="button" class="ccs-gsvc" id="ccsGenSvc" aria-label="앱 고객센터 열기">고객센터</button>' +
+        '<button type="button" class="ccs-gico" id="ccsGenAdm" aria-label="관리자 모드" title="관리자">🔐</button>';
 
       logEl = el("div", "ccs-genlog");
       logEl.setAttribute("role", "log");
@@ -4515,32 +4557,28 @@
       send.textContent = "↑";
       form.appendChild(inEl); form.appendChild(send);
 
-      view.appendChild(top);
-      view.appendChild(logEl);
-      view.appendChild(form);
-      host.appendChild(view);
-      var kpanel = keyPanel(view);
+      screen.appendChild(top);
+      screen.appendChild(logEl);
+      screen.appendChild(form);
+      document.body.appendChild(screen);
+      var kpanel = keyPanel(screen);
+      screen._keypanel = kpanel;
 
       form.addEventListener("submit", function (e) { e.preventDefault(); ask(null); });
-      top.querySelector("#ccsGenKeyBtn").addEventListener("click", function () {
-        var on = kpanel.classList.toggle("on");
-        this.classList.toggle("on", on);
-        if (on) { try { kpFocus(kpanel); } catch (e) {} }
-      });
-      function kpFocus(k) { var i2 = k.querySelector("#ccsGenKeyIn"); if (i2 && i2.focus) i2.focus({ preventScroll: true }); }
-      top.querySelector("#ccsGenNew").addEventListener("click", function () {
-        rows = [];
-        saveLog();
-        sv(HK, "");
-        logEl.innerHTML = "";
-        emptyEl = null;
-        emptyState();
+      top.querySelector("#ccsGenBack").addEventListener("click", function () { setMode("svc"); });
+      top.querySelector("#ccsGenSvc").addEventListener("click", function () { setMode("svc"); });
+      top.querySelector("#ccsGenAdm").addEventListener("click", function () {
+        var b = document.getElementById("capAdmBtn");
+        if (b) { b.click(); return; }
+        if (window.CCADM) { if (window.CCADM.isOpen && window.CCADM.isOpen()) window.CCADM.open(); else window.CCADM.gate(); }
       });
       logEl.addEventListener("click", function (e) {
         var t = e.target;
-        if (t && t.getAttribute && t.getAttribute("data-g") === "key") {
-          kpanel.classList.add("on");
-          top.querySelector("#ccsGenKeyBtn").classList.add("on");
+        if (t && t.getAttribute && t.getAttribute("data-g") === "key") { kpanel.classList.add("on"); }
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && mode === "gen" && !(screen.querySelector(".ccs-gate.on") || screen.querySelector(".ccs-adm.on"))) {
+          setMode("svc");
         }
       });
 
@@ -4549,7 +4587,9 @@
         if (Object.prototype.toString.call(saved) === "[object Array]") rows = saved.slice(-20);
       } catch (e) { rows = []; }
       logEl.innerHTML = "";
+      emptyEl = null;
       recap();
+      theme();
     }
 
     function setMode(m) {
@@ -4564,21 +4604,12 @@
         });
       }
       var panel = O.panel || O.host;
-      if (panel) {
-        panel.classList.toggle("ccs-gm", mode === "gen");
-        if (O.tall) {
-          panel.classList.toggle("tall", mode === "gen");
-          /* 떠 있는 패널은 일반 AI·관리자 화면에서 화면을 크게 쓴다 (캡틴 AI 와 같은 넓이) */
-          if (mode === "gen") {
-            panel.style.height = "min(88vh,780px)";
-            panel.style.maxHeight = "calc(100vh - 16px)";
-          } else if (!panel.classList.contains("adm-open")) {
-            panel.style.height = "";
-            panel.style.maxHeight = "";
-          }
-        }
+      if (panel) panel.classList.toggle("ccs-gm", mode === "gen");
+      if (screen) {
+        if (mode === "gen") { theme(); screen.classList.add("on"); }
+        else { screen.classList.remove("on"); }
       }
-      if (view) view.classList.toggle("on", mode === "gen");
+      try { document.body.classList.toggle("ccs-gs-lock", mode === "gen"); } catch (e) {}
       if (mode === "gen") {
         if (logEl && !logEl.children.length) emptyState();
         CCSUX.pinBottom(logEl);
@@ -4609,10 +4640,10 @@
 
     /* 언어가 바뀌었을 때(다국어 앱) 화면 글자를 다시 그린다 */
     function relabel() {
-      if (!O || !view || !view.parentNode) return;
+      if (!O || !screen || !screen.parentNode) return;
       var wasGen = (mode === "gen");
-      try { view.parentNode.removeChild(view); } catch (e) {}
-      view = null; logEl = null; emptyEl = null; inEl = null; rows = rows || [];
+      try { screen.parentNode.removeChild(screen); } catch (e) {}
+      screen = null; logEl = null; emptyEl = null; inEl = null; rows = rows || [];
       build();
       paintCfg();
       setMode(wasGen ? "gen" : "svc");
@@ -4732,6 +4763,9 @@
     }
 
     function panelEl() {
+      /* 일반 AI 전체 화면이 떠 있으면 그 위에 관리자 화면을 연다 */
+      var gs = document.getElementById("ccsGenScreen");
+      if (gs && gs.classList.contains("on")) return gs;
       if (A && A.panel && A.panel.nodeType) return A.panel;
       var sel = (A && A.panelSel) || "#ccsPanel";
       return document.querySelector(sel) || document.body;
@@ -4790,7 +4824,7 @@
       try {
         panel.classList.add("adm-open");
         if (!panel._admH) { panel._admH = panel.style.height; panel._admM = panel.style.maxHeight; }
-        if (getComputedStyle(panel).position === "fixed") {
+        if (panel.id !== "ccsGenScreen" && getComputedStyle(panel).position === "fixed") {
           panel.style.height = "min(88vh,780px)";
           panel.style.maxHeight = "calc(100vh - 16px)";
         }
