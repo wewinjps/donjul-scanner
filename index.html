@@ -12,6 +12,14 @@
 /* 바탕화면 앱(PWA) 설치 차단 — 이전 버전이 남긴 서비스워커·캐시를 모두 지운다.
    (여기서 등록하지 않으므로 새로 깔리는 일도 없다) */
 (function () {
+  /* 관리자 설치본(?adm=1 + 설치 표식)으로 열렸을 때만 정리를 건너뛴다.
+     일반 방문자는 이 표식이 없으므로 예전과 똑같이 서비스워커·캐시를 모두 지운다. */
+  try {
+    var adm = /[?&]adm=1(?:&|$)/.test(String(location.search || ''));
+    var admInstalled = false;
+    try { admInstalled = localStorage.getItem('djs.adm.inst') === '1'; } catch (e) {}
+    if (adm && admInstalled) return;
+  } catch (e) {}
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function (rs) {
@@ -30,14 +38,15 @@
 </script>
 <script src="config.js?v=3.8.10"></script>
 <script src="invite-gate.js?v=3.8.10"></script>
+<script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
 <link rel="stylesheet" href="styles.css?v=3.8.10">
 <link rel="stylesheet" href="standalone.css?v=3.8.10">
-<link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212b">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212b">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=20261212b">
-<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=20261212b">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png?v=20261212b">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=20261212c">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=20261212c">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png?v=20261212c">
 </head>
 <body>
 

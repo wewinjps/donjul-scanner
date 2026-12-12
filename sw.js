@@ -25,3 +25,6 @@ self.addEventListener('activate', function (e) {
 
 /* 캐시 대신 항상 네트워크 — respondWith 을 쓰지 않으므로 브라우저 기본 동작 */
 self.addEventListener('fetch', function () {});
+
+/* 버전 표식 — 2026-12-12c (관리자 설치용 sw-admin.js 와 별개, 이 파일은 자체 해제형 그대로) */
+var DJS_SW_VERSION = "20261212c";

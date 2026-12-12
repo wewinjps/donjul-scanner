@@ -5594,6 +5594,12 @@ function sha256(ascii) {
       buildUpd($('[data-as="upd"]', view));
       buildKey($('[data-as="key"]', view));
       appendSecLog($('[data-as="ctl"]', view));
+      /* 관리자 전용 설치 칸 — 인증을 통과해 이 패널이 열린 뒤에만 붙는다 */
+      try {
+        if (window.DJS_ADMIN_INSTALL && window.DJS_ADMIN_INSTALL.attach) {
+          window.DJS_ADMIN_INSTALL.attach(view, $('[data-as="ctl"]', view));
+        }
+      } catch (e) {}
       startClock();
     }
 
