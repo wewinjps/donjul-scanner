@@ -5803,7 +5803,13 @@ function sha256(ascii) {
     function openConsole() {
       if (!sessionOk()) { showGate("다시 인증하세요."); return; }
       sessionTouch();
-      if (view && view.parentNode) { view.classList.add("on"); startClock(); return; }
+      if (view && view.parentNode) {
+        view.classList.add("on");
+        /* 분석실로 나가며 숨긴 호스트를 다시 켜야 로고 5회 탭으로 되돌아올 수 있다 */
+        try { var _h = host(); if (_h) _h.classList.add("on"); } catch (e) {}
+        if (gate) gate.classList.remove("on");
+        startClock(); return;
+      }
       var panel = host();
       if (gate) gate.classList.remove("on");
       panel.classList.add("on");
