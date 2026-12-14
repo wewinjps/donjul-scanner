@@ -36,12 +36,12 @@
   } catch (e) {}
 })();
 </script>
-<script src="config.js?v=3.8.10"></script>
-<script src="invite-gate.js?v=3.8.10"></script>
+<script src="config.js?v=3.9.0"></script>
+<script src="invite-gate.js?v=3.9.0"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.8.10">
-<link rel="stylesheet" href="standalone.css?v=3.8.10">
+<link rel="stylesheet" href="styles.css?v=3.9.0">
+<link rel="stylesheet" href="standalone.css?v=3.9.0">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=20261212c">
@@ -108,6 +108,11 @@
     <button data-v="strategy">
       <span class="dn-ico">🤖</span>
       <span class="dn-tx"><b>AI 대응전략</b><small>기준선 · 시나리오</small></span>
+    </button>
+    <!-- 관리자 전용 — 인증을 통과한 창에서만 hidden 이 풀린다(일반 화면 노출 0건) -->
+    <button data-v="desk" id="navDesk" hidden>
+      <span class="dn-ico">🧠</span>
+      <span class="dn-tx"><b>8대 에이전트 교차 분석실</b><small>관리자 전용 · 빨강/파랑 판정</small></span>
     </button>
     <button data-v="help">
       <span class="dn-ico">🩺</span>
@@ -350,6 +355,31 @@
       </div>
       <div id="strategyBody">
         <div class="panel panel-pad muted sm">분석할 종목을 먼저 선택해 주세요.</div>
+      </div>
+    </section>
+
+    <!-- ═══ 4-B. 8대 에이전트 교차 분석실 (관리자 전용) ═══ -->
+    <section class="view" id="v-desk" hidden>
+      <div class="dk-top">
+        <div class="row wrap" style="gap:6px">
+          <span class="chip amber" id="dkSym">–</span>
+          <span class="chip" id="dkMarket">–</span>
+          <button class="chip chip-btn" id="dkRefresh" type="button" style="margin-left:auto">다시 분석</button>
+          <span class="xs dim" id="dkAsOf">–</span>
+        </div>
+        <div class="dk-find">
+          <input class="input" id="dkSearch" type="search" placeholder="종목명 · 코드(005930) · 미국 티커(NVDA)" autocomplete="off" enterkeyhint="search" aria-label="교차 분석할 종목">
+          <button class="btn sm" id="dkGo" type="button">교차 분석</button>
+        </div>
+        <div class="dk-key">
+          <span class="dk-k"><i class="dk-dot red"></i>빨강 · 강세 신호</span>
+          <span class="dk-k"><i class="dk-dot blue"></i>파랑 · 주의·약세 신호</span>
+          <span class="dk-k"><i class="dk-dot gray"></i>중립</span>
+          <span class="dk-k desk-tag">ADMIN ONLY</span>
+        </div>
+      </div>
+      <div id="deskBody">
+        <div class="panel panel-pad muted sm">관리자 인증을 통과하면 8대 에이전트가 이 종목을 교차 분석합니다.</div>
       </div>
     </section>
 
@@ -702,9 +732,9 @@
    카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
-  document.write('<scr' + 'ipt src="bridge.js?v=3.8.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.8.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.8.10"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="bridge.js?v=3.9.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.9.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.9.0"></scr' + 'ipt>');
 })();
 </script>
 </body>

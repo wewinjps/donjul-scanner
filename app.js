@@ -849,6 +849,11 @@
 
   /* ───────────── tabs ───────────── */
   function showView(name) {
+    /* 관리자 전용 탭 — 인증이 끝나지 않았으면 열지 않는다(일반 화면 노출 0건) */
+    if (name === 'desk' && !DESK.allowed()) {
+      toast('관리자 전용 화면입니다. 로고를 5회 누르고 관리자 암호를 입력해 주세요.');
+      name = 'scan';
+    }
     S.view = name;
     $$('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'v-' + name); });
     $$('#drawerNav [data-v]').forEach(function (t) { t.classList.toggle('on', t.dataset.v === name); });
@@ -863,6 +868,7 @@
       loadPreSurge();
     }
     if (name === 'strategy' && S.report) renderStrategy();
+    if (name === 'desk') DESK.load();
   }
 
   /* ───────────── 좌측 슬라이드 메뉴(드로어) ───────────── */
@@ -2851,6 +2857,248 @@
 
   $('#strGoChart').addEventListener('click', function () { showView('chart'); });
 
+  /* ═════════ 8대 에이전트 교차 분석실 — 관리자 전용 ═════════
+     · 일반 유저 화면에는 탭 자체가 hidden 이다. 관리자 인증(로고 5회 탭/?adm=1 → PIN)을
+       통과한 창에서만 열리며, 서버도 PIN 또는 그 PIN 으로 발급한 서명 토큰이 없으면 데이터를 주지 않는다.
+     · 화면에는 빨강(강세 신호)/파랑(주의·약세 신호)/중립과 수치만 적는다. 투자권유 표현 0건.
+     · 계좌 연동 0건 · 실제 매매 0건 — 리서치·모의 검증 전용. */
+  var DESK = (function () {
+    var D = { sym: '', data: null, loading: false, tok: '', exp: 0, timer: 0, bound: false, at: 0 };
+    var STEPS = ['SEARCH · 뉴스·재료', 'WHALE · 추정 평단가·거래대금', 'RISK · 위험 점검',
+                 'CHART · 추세·지지/저항', 'FLOW · 수급·거래량 강도', 'SENTIMENT · 관심도·모멘텀',
+                 'SIMULATOR · 과거 조건 모의 검증', 'HEAD OF DESK · 교차 판정'];
+
+    function hasAdmin() {
+      try { return (typeof CCADM !== 'undefined' && CCADM && CCADM.isOpen) ? !!CCADM.isOpen() : false; }
+      catch (e) { return false; }
+    }
+    function adminPin() {
+      try { return (typeof CCADM !== 'undefined' && CCADM && CCADM.pin) ? String(CCADM.pin() || '') : ''; }
+      catch (e) { return ''; }
+    }
+    function isRevealed() { var b = $('#navDesk'); return !!(b && !b.hidden); }
+    function reveal() {
+      if (!hasAdmin()) { conceal(); return false; }
+      var b = $('#navDesk'), v = $('#v-desk');
+      if (b) b.hidden = false;
+      if (v) v.hidden = false;
+      return true;
+    }
+    function conceal() {
+      var b = $('#navDesk'), v = $('#v-desk');
+      if (b) b.hidden = true;
+      if (v) { v.hidden = true; v.classList.remove('on'); }
+      D.tok = ''; D.exp = 0;
+      if (S.view === 'desk') showView('scan');
+    }
+    function col(s) { return s === 'red' ? 'var(--up)' : s === 'blue' ? 'var(--down)' : 'var(--watch)'; }
+    function stTx(s, id) {
+      if (id === 'RISK') return s === 'red' ? '위험 낮음' : s === 'blue' ? '위험 높음' : '중립';
+      if (id === 'SIMULATOR') return s === 'red' ? '과거 우호' : s === 'blue' ? '과거 불리' : '중립';
+      return s === 'red' ? '강세' : s === 'blue' ? '주의' : '중립';
+    }
+
+    function token() {
+      var now = Date.now() / 1000;
+      if (D.tok && D.exp - 60 > now) return Promise.resolve(D.tok);
+      var pin = adminPin();
+      if (!pin) return Promise.resolve('');
+      return fetch(withDev('api/desk/token'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ pin: pin })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok && d.token) {
+          D.tok = d.token; D.exp = Number(d.exp) || (now + 7200);
+          return D.tok;
+        }
+        return '';
+      }).catch(function () { return ''; });
+    }
+    function post(path, body) {
+      var ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, 30000);
+      var h = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cache-Control': 'no-store' };
+      if (D.tok) h['X-Desk-Token'] = D.tok;
+      return fetch(withDev(path), { method: 'POST', headers: h, body: JSON.stringify(body || {}), signal: ctl.signal })
+        .then(function (r) { return r.json(); })
+        .finally(function () { clearTimeout(timer); });
+    }
+
+    function loadSteps() {
+      var box = $('#deskBody');
+      if (!box) return;
+      box.innerHTML = '<div class="panel panel-pad dk-wait"><div class="dk-wait-h">🧠 8대 에이전트가 교차 분석 중입니다</div>' +
+        '<ul class="dk-wait-l">' + STEPS.map(function (s, i) {
+          return '<li data-i="' + i + '"' + (i === 0 ? ' class="on"' : '') + '><i></i>' + esc(s) + '</li>';
+        }).join('') + '</ul>' +
+        '<div class="xs dim">공개 시세·수급·재무·뉴스만 씁니다. 계좌 연동과 실제 매매는 하지 않습니다.</div></div>';
+      var i = 0;
+      D.timer = setInterval(function () {
+        i = Math.min(i + 1, STEPS.length - 1);
+        $$('#deskBody .dk-wait-l li').forEach(function (li, k) {
+          li.classList.toggle('on', k === i);
+          li.classList.toggle('done', k < i);
+        });
+      }, 900);
+    }
+
+    function headHTML(h, d) {
+      var c = col(h.verdict);
+      var w = h.weights || {};
+      var tot = (w.red || 0) + (w.blue || 0) + (w.gray || 0) || 1;
+      function seg(k, cl) {
+        var p = Math.round((w[k] || 0) / tot * 100);
+        return p > 0 ? '<i class="' + cl + '" style="width:' + p + '%"></i>' : '';
+      }
+      return '<div class="dk-head" style="border-color:' + c + '33">' +
+        '<div class="dk-hd-top">' +
+          '<span class="dk-hd-id">HEAD OF DESK</span>' +
+          '<span class="dk-verdict" style="color:' + c + ';border-color:' + c + '55">' + esc(h.label) + '</span>' +
+          '<span class="dk-agree">교차 일치 ' + numTx(h.agreement, 1) + '%</span>' +
+        '</div>' +
+        '<div class="dk-hd-mid">' +
+          '<div class="dk-hscore"><b style="color:' + c + '">' + numTx(h.score, 1) + '</b><span>/100</span><em>교차 종합</em></div>' +
+          '<div class="dk-votes">' +
+            '<div class="dk-vbar" style="--c:' + c + '">' + seg('red', 'r') + seg('blue', 'b') + seg('gray', 'g') + '</div>' +
+            '<div class="dk-vleg"><span>빨강 ' + (h.votes.red || 0) + '</span><span>파랑 ' + (h.votes.blue || 0) + '</span><span>중립 ' + (h.votes.gray || 0) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<ul class="dk-sum">' + (h.summary || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+        (h.missing && h.missing.length ? '<div class="dk-miss">확인 못 한 항목 · ' + esc(h.missing.join(' / ')) + '</div>' : '') +
+        '<div class="dk-app">앱 종합 점수 · ' + (d.diag && d.diag.score != null ? numTx(d.diag.score, 1) : '–') + ' / 100' +
+          (d.diag && d.diag.label ? ' · ' + esc(d.diag.label) : '') + '</div>' +
+      '</div>';
+    }
+
+    function agentHTML(a, idx) {
+      var c = col(a.state);
+      return '<article class="dk-ag" style="--c:' + c + '">' +
+        '<div class="dk-ag-h"><span class="dk-id">' + esc(a.id) + '</span>' +
+          '<b>' + esc(a.ko) + '</b>' +
+          '<span class="dk-st" style="color:' + c + ';border-color:' + c + '55">' + stTx(a.state, a.id) + '</span></div>' +
+        '<div class="dk-role">' + esc(a.role) + '</div>' +
+        '<div class="dk-ag-sc"><span class="dk-num" style="color:' + c + '">' + numTx(a.score, 1) + '</span>' +
+          '<div class="dk-bar"><i style="width:' + Math.max(2, Math.min(100, a.score)) + '%;background:' + c + '"></i></div></div>' +
+        '<div class="dk-hl">' + esc(a.headline) + '</div>' +
+        '<ul class="dk-ls">' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+        ((a.metrics || []).length ? '<div class="dk-mt">' + a.metrics.map(function (m) {
+          return '<span class="dk-m">' + esc(m.k) + ' <b>' + esc(m.v) + '</b></span>';
+        }).join('') + '</div>' : '') +
+        ((a.missing || []).length ? '<div class="dk-miss sm">확인 못 함 · ' + esc(a.missing.join(' / ')) + '</div>' : '') +
+      '</article>';
+    }
+
+    function simHTML(sim) {
+      if (!sim) return '';
+      var r = sim.red, b = sim.blue, base = sim.base;
+      function row(k, v, cls) { return '<div class="dk-simrow"><span>' + esc(k) + '</span><b class="' + (cls || '') + '">' + esc(v) + '</b></div>'; }
+      return '<div class="sec-head"><span class="sec-idx">SIM</span><span class="sec-title">과거 조건 모의 검증</span>' +
+        '<span class="sec-note">' + sim.window + '거래일 · 이후 ' + sim.horizon + '거래일</span></div>' +
+        '<div class="panel panel-pad dk-sim">' +
+          (r ? '<div class="dk-simtop"><span>같은 빨강 조건 <b>' + r.n + '회</b></span>' +
+            '<span class="dk-hit">상승 마감 <b>' + numTx(r.hit, 1) + '%</b></span></div>' : '<div class="sm muted">빨강 조건 표본이 없습니다.</div>') +
+          (r ? row('이후 변동 평균', pctTx(r.avg)) + row('중앙값', pctTx(r.med)) + row('최대 / 최소', pctTx(r.best) + ' / ' + pctTx(r.worst)) : '') +
+          (base ? row('같은 기간 전체 평균', pctTx(base.avg) + ' · 상승 마감 ' + numTx(base.hit, 1) + '%') : '') +
+          (b ? row('같은 파랑 조건', b.n + '회 · 상승 마감 ' + numTx(b.hit, 1) + '% · 평균 ' + pctTx(b.avg)) : '') +
+          '<div class="dk-note">' + esc(sim.note) + '</div>' +
+        '</div>';
+    }
+
+    function render(d) {
+      if (D.timer) { clearInterval(D.timer); D.timer = 0; }
+      var box = $('#deskBody');
+      if (!box) return;
+      if (!d || d.ok === false) {
+        box.innerHTML = '<div class="panel panel-pad"><div class="err"><b>' +
+          (d && d.adminOnly ? '관리자 인증이 필요합니다.' : '교차 분석을 불러오지 못했습니다.') + '</b>' +
+          '<div class="sm" style="margin-top:6px">' + esc((d && d.error) || '잠시 후 다시 시도해 주세요.') + '</div>' +
+          (d && d.adminOnly ? '<div class="xs dim" style="margin-top:8px;word-break:keep-all">로고를 5회 누르거나 주소에 ?adm=1 을 붙여 관리자 암호를 다시 입력해 주세요.</div>' : '') +
+          '</div></div>';
+        return;
+      }
+      D.data = d;
+      D.at = Date.now();
+      $('#dkSym').textContent = d.name + ' · ' + d.symbol;
+      $('#dkMarket').textContent = (d.market === 'US' ? '미국장' : '한국장') + ' · ' + priceTx(d.price, d.market);
+      $('#dkAsOf').textContent = '기준 ' + (timeTx(d.asOf) || '–') + ' · 계산 ' + (d.builtAt || '–').slice(11, 16);
+      var html = headHTML(d.head, d);
+      html += '<div class="sec-head"><span class="sec-idx">7</span><span class="sec-title">역할별 교차 검증</span>' +
+        '<span class="sec-note">AGENTS</span></div><div class="dk-grid">' +
+        (d.agents || []).map(agentHTML).join('') + '</div>';
+      html += simHTML(d.sim);
+      html += legalLine();
+      html += '<div class="disclaimer">' + esc(d.disclaimer || DISCLAIMER) + '</div>';
+      box.innerHTML = html;
+    }
+
+    function fail(msg) {
+      if (D.timer) { clearInterval(D.timer); D.timer = 0; }
+      var box = $('#deskBody');
+      if (box) box.innerHTML = '<div class="panel panel-pad"><div class="err"><b>교차 분석을 불러오지 못했습니다.</b>' +
+        '<div class="sm" style="margin-top:6px">' + esc(msg) + '</div></div></div>';
+    }
+
+    function run(sym, retried) {
+      if (!hasAdmin()) { conceal(); toast('관리자 인증이 필요합니다.'); return; }
+      if (D.loading) return;
+      D.loading = true;
+      loadSteps();
+      token().then(function (t) {
+        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
+        return post('api/desk', { symbol: sym });
+      }).then(function (d) {
+        D.loading = false;
+        if (d && d.adminOnly && !retried) { D.tok = ''; D.exp = 0; return run(sym, true); }
+        if (d && d.ok) { D.sym = String(d.symbol || sym); $('#dkSearch').value = ''; }
+        render(d);
+      }).catch(function (e) {
+        D.loading = false;
+        fail((e && e.message) || '네트워크 오류가 발생했습니다.');
+      });
+    }
+
+    function load(sym) {
+      var q = String(sym || '').trim();
+      if (!q) {
+        if (D.data && D.data.symbol) q = D.data.symbol;
+        else if (S.report && S.report.symbol) q = S.report.symbol;
+        else if (S.symbol) q = S.symbol;
+      }
+      /* 같은 종목을 다시 열 때는 60초 안의 결과를 그대로 쓴다(서버 계산 부담 줄임) */
+      if (D.data && D.data.ok && D.sym === q && D.at && Date.now() - D.at < 60000 && !sym) { render(D.data); return; }
+      if (!q) {
+        var box = $('#deskBody');
+        if (box) box.innerHTML = '<div class="panel panel-pad muted sm">교차 분석할 종목을 위에 입력해 주세요. 분석 탭에서 본 종목도 그대로 쓸 수 있습니다.</div>';
+        return;
+      }
+      run(q, false);
+    }
+
+    function bind() {
+      if (D.bound) return;
+      D.bound = true;
+      var go = $('#dkGo'), inp = $('#dkSearch'), rf = $('#dkRefresh');
+      function submit() {
+        var v = inp ? String(inp.value || '').trim() : '';
+        if (!v) { toast('종목명 또는 코드를 입력해 주세요.'); return; }
+        load(v);
+      }
+      if (go) go.addEventListener('click', submit);
+      if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+      if (rf) rf.addEventListener('click', function () { load(D.sym || (S.report && S.report.symbol)); });
+    }
+
+    return {
+      allowed: function () { return hasAdmin(); },
+      isRevealed: isRevealed,
+      reveal: function () { var ok = reveal(); bind(); return ok; },
+      conceal: conceal,
+      load: function (sym) { bind(); load(sym); },
+      pin: adminPin
+    };
+  })();
+  window.DJS_DESK = DESK;
+
   /* ───────────── AI ───────────── */
   function keyPresent() { return !!getKey(); }
   function getKey() { return sessionStorage.getItem('cs.key') || localStorage.getItem('cs.key') || ''; }
@@ -4710,7 +4958,7 @@
     var A = null, G = null, opened = false, view = null, gate = null, tab = "ctl";
     var PATK = "cap.gh.pat";
     var MAXFAIL = 5, LOCKMS = 15 * 60 * 1000, MAXLOCKMS = 240 * 60 * 1000, IDLEMS = 15 * 60 * 1000;
-    var SESS = { tok: null, exp: 0, sig: "", nonce: "", at: 0 };
+    var SESS = { tok: null, exp: 0, sig: "", nonce: "", at: 0, pin: "" };
     var lastReason = "", clockTimer = null, watchTimer = null;
 
     var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -4900,7 +5148,12 @@ function sha256(ascii) {
       SESS.at = nowMs();
       return true;
     }
-    function sessionEnd() { SESS.tok = null; SESS.sig = ""; SESS.exp = 0; }
+    function sessionEnd() {
+      SESS.tok = null; SESS.sig = ""; SESS.exp = 0;
+      /* PIN 은 메모리에만 두었다가 세션이 끝나면 즉시 지운다(저장소에 남기지 않음) */
+      SESS.pin = "";
+      try { if (typeof DESK !== "undefined" && DESK && DESK.conceal) DESK.conceal(); } catch (e) {}
+    }
 
     function purge(reason) {
       sessionEnd();
@@ -5510,6 +5763,7 @@ function sha256(ascii) {
           if (ok) {
             onOk();
             sessionStart();
+            SESS.pin = v;
             lastReason = "";
             pw.value = "";
             if (gate) gate.classList.remove("on");
@@ -5536,7 +5790,11 @@ function sha256(ascii) {
         var c = document.getElementById("capAdmClock");
         if (!c) return;
         var l = SESS.exp - nowMs();
-        if (l <= 0) { c.textContent = "잠금"; c.classList.add("bad"); return; }
+        if (l <= 0) {
+          c.textContent = "잠금"; c.classList.add("bad");
+          try { if (typeof DESK !== "undefined" && DESK && DESK.conceal) DESK.conceal(); } catch (e) {}
+          return;
+        }
         c.textContent = clock(l);
         c.classList.toggle("warn", l < 120000);
       }, 1000);
@@ -5594,6 +5852,7 @@ function sha256(ascii) {
       buildUpd($('[data-as="upd"]', view));
       buildKey($('[data-as="key"]', view));
       appendSecLog($('[data-as="ctl"]', view));
+      appendDeskEntry($('[data-as="ctl"]', view));
       /* 관리자 전용 설치 칸 — 인증을 통과해 이 패널이 열린 뒤에만 붙는다 */
       try {
         if (window.DJS_ADMIN_INSTALL && window.DJS_ADMIN_INSTALL.attach) {
@@ -5601,6 +5860,32 @@ function sha256(ascii) {
         }
       } catch (e) {}
       startClock();
+    }
+
+    /* 관리자 전용 — 8대 에이전트 교차 분석실 입구(인증을 통과한 뒤에만 붙는다) */
+    function appendDeskEntry(sec) {
+      if (!sec) return;
+      var box = el("div", "ccs-admsec2");
+      box.innerHTML =
+        '<div class="ccs-admh">🧠 8대 에이전트 교차 분석실</div>' +
+        '<div class="ccs-admlog" style="white-space:normal;line-height:1.65">' +
+        'SEARCH · WHALE · RISK · CHART · FLOW · SENTIMENT · SIMULATOR 가 교차 검증하고 ' +
+        'HEAD 가 빨강(강세)/파랑(주의)을 판정합니다. 일반 화면에는 이 탭이 보이지 않습니다.</div>' +
+        '<div class="ccs-admacts"><button type="button" class="p" id="ccsDeskGo">분석실 열기</button></div>';
+      sec.insertBefore(box, sec.firstChild);
+      var b = $("#ccsDeskGo", box);
+      if (b) b.addEventListener("click", function () {
+        if (!guard()) return;
+        var h = host();
+        if (view) view.classList.remove("on");
+        if (h) h.classList.remove("on");
+        try {
+          var gs = document.getElementById("ccsGenScreen");
+          if (gs) { gs.classList.remove("on"); gs.classList.remove("adm-open"); }
+        } catch (e) {}
+        if (typeof DESK !== "undefined" && DESK && DESK.reveal) DESK.reveal();
+        showView("desk");
+      });
     }
 
     function appendSecLog(sec) {
@@ -5727,6 +6012,7 @@ function sha256(ascii) {
       open: function () { if (sessionOk()) openConsole(); else showGate(""); },
       gate: showGate,
       isOpen: function () { return sessionOk(); },
+      pin: function () { return sessionOk() ? SESS.pin : ""; },
       logout: function () { sessionEnd(); purge(); },
       sha256: sha256
     };
