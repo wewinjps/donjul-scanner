@@ -1161,7 +1161,8 @@
       return '<dt class="ps-dt">' + x[0] + '</dt><dd class="ps-dd">' + x[1] + '</dd>';
     }).join('') + '</dl>';
     if (it.aiNote) {
-      dl += '<div class="ps-ai-note"><b>🧠 AI 해석</b> ' + esc(it.aiNote) + '</div>';
+      dl += '<div class="ps-ai-note"><b>🧠 AI 해석</b>' + (S.psAiAt ? ' <span class="xs dim">' + esc(S.psAiAt) + ' 기준</span>' : '') +
+        ' ' + esc(it.aiNote) + '</div>';
     }
     return '<div class="ps-detail" hidden>' + dl + '</div>';
   }
@@ -1239,6 +1240,7 @@
   }
   function renderSurgeTop(d) {
     var items = d.items || [];
+    S.psAiAt = (d.ai && d.ai.at) ? String(d.ai.at).slice(-8) : S.psAiAt || '';
     var list = $('#srList');
     var mk = d.market || psMkt();
     var mc = $('#srMarketChip');
@@ -1298,6 +1300,7 @@
   function renderPreSurge(d) {
     S.ps = d;
     S.psAt = Date.now();
+    S.psAiAt = (d.ai && d.ai.at) ? String(d.ai.at).slice(-8) : '';
     var mk = d.market || psMkt();
     var items = d.items || [];
     var mc = $('#psMarketChip');
