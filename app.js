@@ -61,9 +61,10 @@
     watchLive: {},      // 관심종목의 직전 순위 자료(가격·점수·신호)
     watchAt: 0,
     watchOnly: false,   // ⭐ 내 관심 필터 켜짐
-    psMarket: 'auto',   // ⚡ 급등전 포착 시장(auto|KR|US)
+    psMarket: 'auto',   // ⚡ 급등 레이더 시장(auto|KR|US)
     ps: null,
     psAt: 0,
+    psOpen: {},         // 펼친 기술적 대응치(갱신돼도 펼침 유지가)
     loading: 0,
     chat: [],
     aiText: '',
@@ -1062,6 +1063,8 @@
   /* ───────────── ⚡ 급등전 포착 TOP 10 (15초 자동 갱신) ─────────────
      이미 달아오른 종목이 아니라, 급등 직전(초기 수급·돌파 징후) 구간만 모아
      서버가 15초마다 다시 계산해 상위 10개를 유지한다. 화면은 받은 순서 그대로 그린다. */
+  /* 15초 → 1~2초 체감: 서버가 8초마다 미리 계산해 두고, 화면은 6초마다 가볍게 확인한다 */
+  var PS_POLL = 6000;
   function psMkt() {
     return (S.psMarket === 'KR' || S.psMarket === 'US') ? S.psMarket : autoMarket();
   }
@@ -1071,6 +1074,24 @@
     if (b === '▼하락') return '<span class="ps-badge down">▼' + Math.abs(d || 0) + '</span>';
     return '<span class="ps-badge keep">유지</span>';
   }
+  /* 빨강(모멘텀·돌파 관찰) / 파랑(과열·이탈 주의) / 중립 — 색과 단어만 쓴다 */
+  function psSig(it) {
+    var k = it.signal || 'neutral';
+    var word = k === 'red' ? '빨강' : (k === 'blue' ? '파랑' : '중립');
+    var sub = '';
+    var lbl = String(it.signalLabel || '');
+    var i = lbl.indexOf('·');
+    if (i >= 0) sub = lbl.slice(i + 1).replace(/^\s+/, '');
+    return '<span class="ps-sig ' + k + '" title="' + esc(it.signalWhy || '') + '"><i></i>' + word +
+      (sub ? ' · ' + esc(sub) : '') + '</span>';
+  }
+  function psPx(v, m) { return priceTx(v, m); }
+  function psRange(a, b, m) {
+    if (a == null && b == null) return '–';
+    if (b == null) return psPx(a, m);
+    var lo = Math.min(a, b), hi = Math.max(a, b);
+    return psPx(lo, m) + ' ~ ' + psPx(hi, m);
+  }
   function psTechLine(it) {
     var t = it.tech || {};
     if (t.ma5 == null && t.ma20 == null) return '';
@@ -1078,22 +1099,82 @@
     if (t.ma5 != null) bits.push('5일 ' + priceTx(t.ma5, it.market));
     if (t.ma20 != null) bits.push('20일 ' + priceTx(t.ma20, it.market));
     if (t.ma60 != null) bits.push('60일 ' + priceTx(t.ma60, it.market));
-    var pos = '';
-    if (t.ma20 != null && it.price != null) {
-      var d = (it.price - t.ma20) / t.ma20 * 100;
-      pos = (it.price >= t.ma20 ? '20일선 위 +' : '20일선 아래 ') + d.toFixed(1) + '%';
-    }
-    return '<div class="ps-tech"><span class="ps-tech-k">기술</span>' + esc(bits.join(' · ')) +
-      (pos ? ' · <b class="' + dirCls(it.price != null && t.ma20 != null ? it.price - t.ma20 : null) + '">' + pos + '</b>' : '') +
-      (t.support && t.support !== '-' ? ' · 지지 ' + esc(t.support) : '') + '</div>';
+    return '<div class="ps-tech"><span class="ps-tech-k">기술</span>' + esc(bits.join(' · ')) + '</div>';
   }
-  function psCard(it) {
+
+  /* ── 기술적 대응치: 요약 4칸 ─────────────────────────── */
+  function psRespGrid(it, limit) {
+    var r = it.resp;
+    if (!r) {
+      return '<div class="ps-resp">' +
+        '<div class="ps-kv"><span class="ps-k">기술 지표</span><span class="ps-v">일봉 지연</span></div>' +
+        '<div class="ps-kv"><span class="ps-k">당일 등락</span><span class="ps-v ' + dirCls(it.changePct) + '">' + pctTx(it.changePct) + '</span></div>' +
+        '</div>';
+    }
+    var w = r.whale || {};
+    var dv = w.dev20;
+    var cells = [];
+    cells.push(['RSI(14)', (it.rsi == null ? '–' : numTx(it.rsi, 1)), (it.rsi >= 72 ? 'down' : (it.rsi != null && it.rsi >= 45 ? 'up' : ''))]);
+    cells.push(['거래량 배수', (it.volRatio == null ? '–' : numTx(it.volRatio, 2) + '배'), (it.volRatio >= 1.2 ? 'up' : '')]);
+    cells.push(['지지 구간', psRange((r.supZone || [])[0], (r.supZone || [])[1], it.market), '']);
+    cells.push(['1차 상단', psPx(r.r1, it.market), '']);
+    cells.push(['20일선 이격', (r.dev20 == null ? '–' : (r.dev20 > 0 ? '+' : '') + numTx(r.dev20, 1) + '%'), dirCls(r.dev20)]);
+    cells.push(['매집평단 대비', (dv == null ? '–' : (dv > 0 ? '+' : '') + numTx(dv, 1) + '%'), dirCls(dv)]);
+    if (limit) cells = cells.slice(0, limit);
+    return '<div class="ps-resp">' + cells.map(function (c) {
+      return '<div class="ps-kv"><span class="ps-k">' + c[0] + '</span><span class="ps-v ' + (c[2] || '') + '">' + esc(c[1]) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ── 기술적 대응치: 펼침 상세 ─────────────────────────── */
+  function psDetail(it) {
+    var r = it.resp;
+    var m = it.market;
+    var rows = [];
+    if (r) {
+      rows.push(['신호 근거', esc(it.signalWhy || '–')]);
+      rows.push(['단기 지지 구간', psRange((r.supZone || [])[0], (r.supZone || [])[1], m) +
+        ' <span class="xs dim">(1차 ' + psPx(r.s1, m) + ' · 2차 ' + psPx(r.s2, m) + ')</span>']);
+      rows.push(['상단 기준선', '1차 <b>' + psPx(r.r1, m) + '</b> · 2차 <b>' + psPx(r.r2, m) + '</b>']);
+      rows.push(['돌파 안정', psPx(r.safe, m) + ' 이상에서 종가 유지되는지 관찰']);
+      rows.push(['이탈 기준', psPx(r.fail, m) + ' 아래로 밀리면 돌파 모멘텀 해석이 약해짐']);
+      var bb = r.bb || {};
+      rows.push(['볼린저', '상단 ' + psPx(bb.up, m) + ' · 중단 ' + psPx(bb.mid, m) +
+        (bb.pos == null ? '' : ' · 현재 위치 <b>' + numTx(Math.min(100, bb.pos), 0) + '%</b>' + (bb.pos >= 100 ? '+' : ''))]);
+      rows.push(['이격도', '5일선 ' + (r.dev5 == null ? '–' : (r.dev5 > 0 ? '+' : '') + numTx(r.dev5, 1) + '%') +
+        ' · 20일선 ' + (r.dev20 == null ? '–' : (r.dev20 > 0 ? '+' : '') + numTx(r.dev20, 1) + '%')]);
+      rows.push(['변동성(ATR)', (r.atr == null ? '–' : psPx(r.atr, m) + ' · ' + numTx(r.atrPct, 2) + '%') +
+        ' <span class="xs dim">일봉 14일 평균 변동폭</span>']);
+      var w = r.whale || {};
+      if (w.vwap20 != null) {
+        rows.push(['추정 매집 평단', '20일 VWAP ' + psPx(w.vwap20, m) + ' (' + (w.dev20 == null ? '–' : (w.dev20 > 0 ? '+' : '') + numTx(w.dev20, 1) + '%') + ')' +
+          (w.poc == null ? '' : ' · 최대 거래량대 ' + psRange(w.pocLow, w.pocHigh, m)) +
+          ' <span class="xs dim">통계 추정치</span>']);
+      }
+      rows.push(['수급', esc(it.supply || '–')]);
+      if (r.basis) rows.push(['산출 기준', esc(r.basis)]);
+    } else {
+      rows.push(['기술 지표', '일봉 지표가 아직 도착하지 않아 목록 시세(등락률·거래대금)만 표시합니다']);
+      rows.push(['수급', esc(it.supply || '–')]);
+    }
+    var dl = '<dl class="ps-dl">' + rows.map(function (x) {
+      return '<dt class="ps-dt">' + x[0] + '</dt><dd class="ps-dd">' + x[1] + '</dd>';
+    }).join('') + '</dl>';
+    if (it.aiNote) {
+      dl += '<div class="ps-ai-note"><b>🧠 AI 해석</b> ' + esc(it.aiNote) + '</div>';
+    }
+    return '<div class="ps-detail" hidden>' + dl + '</div>';
+  }
+
+  function psCard(it, mode) {
     var c = dirCls(it.changePct);
     var sc = Math.max(3, Math.min(100, it.score || 0));
     var tech = it.tech || {};
-    var tags = (it.tags || []).map(function (t) { return '<span class="ps-tag">' + esc(t) + '</span>'; }).join('');
+    var tags = (it.tags || []).slice(0, mode === 'top' ? 3 : 5).map(function (t) { return '<span class="ps-tag">' + esc(t) + '</span>'; }).join('');
     var ma = tech.maAlign && tech.maAlign !== '-' ? '<span class="ps-tag">' + esc(tech.maAlign) + '</span>' : '';
-    return '<article class="ps-card' + (it.rank === 1 ? ' top' : '') + '" data-sym="' + esc(it.symbol) + '" data-mkt="' + esc(it.market) + '">' +
+    var open = !!S.psOpen[it.symbol];
+    return '<article class="ps-card' + (it.rank === 1 ? ' top' : '') + (mode === 'top' ? ' sr-card' : '') +
+      (open ? ' open' : '') + '" data-sym="' + esc(it.symbol) + '" data-mkt="' + esc(it.market) + '">' +
       '<div class="ps-row1">' +
         '<div class="ps-rank">' + it.rank + '</div>' +
         '<div class="ps-id">' +
@@ -1106,19 +1187,113 @@
           '<div class="ps-chg ' + c + '">' + pctTx(it.changePct) + '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ps-row2">' +
-        '<div class="ps-scorebox">' +
-          '<div class="ps-score">' + numTx(it.score, 0) + '</div>' +
-          '<div class="ps-score-k">AI 판단점수</div>' +
-          '<div class="ps-bar"><i style="width:' + sc + '%"></i></div>' +
-        '</div>' +
-        '<div class="ps-mom">' + esc(it.momentum || '') + '</div>' +
+      '<div class="ps-row3">' + psSig(it) +
+        '<span class="ps-score2">AI 판단점수 <b>' + numTx(it.score, 0) + '</b></span>' +
+        '<span class="ps-bar2"><i style="width:' + sc + '%"></i></span>' +
       '</div>' +
-      psTechLine(it) +
-      '<div class="ps-tags">' + tags + ma + '</div>' +
-      '<div class="ps-flow"><span class="ps-flow-k">수급</span>' + esc(it.supply || '-') + '</div>' +
+      (mode === 'top' ? '' : '<div class="ps-mom" style="margin-top:7px">' + esc(it.momentum || '') + '</div>') +
+      psRespGrid(it, mode === 'top' ? 4 : 0) +
+      (mode === 'top' ? '' : psTechLine(it)) +
+      (mode === 'top' ? '' : '<div class="ps-tags">' + tags + ma + '</div>') +
+      (mode === 'top' ? '' : '<div class="ps-flow"><span class="ps-flow-k">수급</span>' + esc(it.supply || '-') + '</div>') +
+      '<button class="ps-more' + (open ? ' open' : '') + '" type="button">' +
+        (open ? '기술적 대응치 접기 ▴' : '기술적 대응치 펼치기 ▾') + '</button>' +
+      psDetail(it) +
     '</article>';
   }
+
+  function psBind(sel) {
+    $$(sel + ' .ps-card').forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        if (ev.target.closest('.ps-more')) return;
+        S.psMarket = el.dataset.mkt;
+        S.symbol = el.dataset.sym;
+        showView('chart');
+        loadReport(S.symbol);
+      });
+    });
+    $$(sel + ' .ps-more').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var card = b.closest('.ps-card');
+        var box = card.querySelector('.ps-detail');
+        var willOpen = !!(box && box.hidden);
+        if (box) box.hidden = !willOpen;
+        b.classList.toggle('open', willOpen);
+        b.textContent = willOpen ? '기술적 대응치 접기 ▴' : '기술적 대응치 펼치기 ▾';
+        card.classList.toggle('open', willOpen);
+        if (willOpen) S.psOpen[card.dataset.sym] = 1; else delete S.psOpen[card.dataset.sym];
+      });
+    });
+  }
+
+  /* ───────────── ⚡ 화면 최상단 AI 급등 레이더 ───────────── */
+  function srEmptyTx(d) {
+    if (d.mode === 'preopen' || d.session === '개장 전') {
+      return '아직 개장 전입니다. <b>오전 9시 개장</b>과 동시에 급등 직전 후보와 기술적 대응치가 자동으로 채워집니다. ' +
+        '직전 거래일 후보는 09:00 이후 새 값으로 대체됩니다.';
+    }
+    if (d.session === '휴장') return '오늘은 휴장일입니다. 다음 거래일에 자동으로 다시 계산합니다.';
+    return '지금 조건(급등 직전 구간 · 거래대금 기준)에 맞는 종목이 없습니다. 15초마다 자동으로 다시 확인합니다.';
+  }
+  function renderSurgeTop(d) {
+    var items = d.items || [];
+    var list = $('#srList');
+    var mk = d.market || psMkt();
+    var mc = $('#srMarketChip');
+    if (mc) mc.textContent = marketLabel(mk) + (S.psMarket === 'auto' ? ' · 자동' : '');
+    var sc = $('#srSessionChip');
+    if (sc) sc.textContent = (d.session || '–') + (d.snapshot ? ' · 직전 거래일' : '');
+    var as = $('#srAsOf');
+    if (as) as.textContent = (d.asOf ? '기준 ' + d.asOf : '') +
+      (d.age != null ? ' · ' + (d.age < 1 ? '방금 계산' : Math.round(d.age) + '초 전 계산') : '') +
+      (d.stale ? ' · 갱신 중' : '');
+    var aiTx = $('#srAiTx');
+    var aiK = $('#srAiK');
+    if (aiTx) {
+      var ai = d.ai || null;
+      if (ai && ai.overall) {
+        if (aiK) aiK.textContent = '🧠 AI 해석';
+        aiTx.innerHTML = esc(ai.overall);
+      } else if (d.summary) {
+        if (aiK) aiK.textContent = '⚙️ 규칙 요약';
+        aiTx.innerHTML = esc(d.summary) + ' <span class="xs dim">AI 엔진이 한도로 쉬는 중이면 위 수치만으로 계산한 규칙 요약을 보여 드립니다.</span>';
+      } else if (items.length) {
+        if (aiK) aiK.textContent = '🧠 AI 해석';
+        aiTx.innerHTML = '지금 <b>' + items.length + '종목</b>이 포착됐습니다. ' +
+          '카드의 <b>기술적 대응치 펼치기</b>를 누르면 지지 구간·상단 기준선·이탈 기준·볼린저·이격도·추정 매집 평단 대비 위치가 한 번에 보입니다.';
+      } else {
+        if (aiK) aiK.textContent = '🧠 AI 해석';
+        aiTx.innerHTML = '포착 종목이 없어 AI 해석을 만들지 않았습니다.';
+      }
+    }
+    if (!list) return;
+    if (!items.length) {
+      list.innerHTML = '<div class="panel panel-pad muted sm">' + srEmptyTx(d) + '</div>';
+      return;
+    }
+    var head = items.slice(0, 3);
+    var rest = items.slice(3);
+    var html = head.map(function (it) { return psCard(it, 'top'); }).join('');
+    if (rest.length) {
+      html += '<div class="sr-chips">' + rest.map(function (it) {
+        return '<button class="chip chip-btn sr-chip" type="button" data-sym="' + esc(it.symbol) + '" data-mkt="' + esc(it.market) + '">' +
+          '<b>' + (it.rank || '') + '</b> ' + esc(it.name) + ' <span class="' + dirCls(it.changePct) + '">' + pctTx(it.changePct) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    list.innerHTML = html;
+    psBind('#srList');
+    $$('#srList .sr-chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.psMarket = b.dataset.mkt;
+        S.symbol = b.dataset.sym;
+        showView('chart');
+        loadReport(S.symbol);
+      });
+    });
+  }
+
   function renderPreSurge(d) {
     S.ps = d;
     S.psAt = Date.now();
@@ -1127,7 +1302,7 @@
     var mc = $('#psMarketChip');
     if (mc) mc.textContent = marketLabel(mk) + (S.psMarket === 'auto' ? ' · 자동' : '');
     var sc = $('#psSessionChip');
-    if (sc) sc.textContent = d.session || '–';
+    if (sc) sc.textContent = (d.session || '–') + (d.snapshot ? ' · 직전 거래일' : '');
     var as = $('#psAsOf');
     if (as) as.textContent = (d.asOf ? '기준 ' + d.asOf : '') + (d.stale ? ' · 갱신 중' : '');
     var nt = $('#psNote');
@@ -1136,6 +1311,15 @@
     if (lead) lead.innerHTML = '급등 직전 구간(한국 <b>+1.0~+9.5%</b> · 미국 <b>+1.5~+12.0%</b>) 후보 <b>' +
       (d.candidates || 0) + '종목</b> 가운데 AI 판단점수 상위 10개만 남깁니다. ' +
       '상한을 넘어 급등 구간에 들어간 종목은 다음 갱신에 바로 빠집니다.';
+    var ai = d.ai || null;
+    var pai = $('#psAiTx');
+    if (pai) {
+      pai.innerHTML = (ai && ai.overall) ? esc(ai.overall)
+        : (d.summary ? esc(d.summary) + ' <span class="xs dim">(규칙 기반 요약 · AI 엔진 한도 시)</span>'
+          : (items.length ? 'AI 해석을 준비하는 중입니다. 아래 카드의 <b>기술적 대응치 펼치기</b>로 수치를 바로 볼 수 있습니다.' : '포착 종목이 없어 AI 해석을 만들지 않았습니다.'));
+    }
+    var pam = $('#psAiMeta');
+    if (pam) pam.textContent = (ai && ai.at) ? ('· ' + ai.at + (ai.provider ? ' · ' + ai.provider : '')) : '';
     var ev = $('#psEvents');
     if (ev) {
       var rows = (d.events || []).slice(-3).reverse();
@@ -1144,40 +1328,59 @@
       }).join('') : '<div class="ps-ev dim">교체 내역 없음 — 10종목 유지 중</div>';
     }
     var list = $('#psList');
-    if (!list) return;
-    if (!items.length) {
-      list.innerHTML = '<div class="panel panel-pad muted sm">지금 조건에 맞는 급등전 후보가 없습니다. 잠시 후 자동으로 다시 확인합니다.' +
-        '<div class="xs dim" style="margin-top:6px">' + esc(d.note || '') + '</div></div>';
-      return;
+    if (list) {
+      if (!items.length) {
+        list.innerHTML = '<div class="panel panel-pad muted sm">' + srEmptyTx(d) +
+          '<div class="xs dim" style="margin-top:6px">' + esc(d.note || '') + '</div></div>';
+      } else {
+        list.innerHTML = items.map(function (it) { return psCard(it, 'full'); }).join('');
+        psBind('#psList');
+      }
     }
-    list.innerHTML = items.map(psCard).join('');
-    $$('#psList .ps-card').forEach(function (el) {
-      el.addEventListener('click', function () {
-        S.psMarket = el.dataset.mkt;
-        S.symbol = el.dataset.sym;
-        showView('chart');
-        loadReport(S.symbol);
-      });
-    });
+    renderSurgeTop(d);
   }
-  function loadPreSurge() {
+
+  function loadPreSurge(force) {
     if (typeof LockUI !== 'undefined' && LockUI.isLocked && LockUI.isLocked()) return Promise.resolve();
     var m = psMkt();
-    return getJSON('api/pre-surge?market=' + encodeURIComponent(m)).then(function (d) {
+    var btn = $('#srRefresh');
+    if (btn) btn.classList.add('busy');
+    return getJSON('api/pre-surge?market=' + encodeURIComponent(m) + (force ? '&force=1' : '')).then(function (d) {
       if (d && (d.items || d.count === 0)) { renderPreSurge(d); return d; }
       throw new Error('pre-surge');
     }).catch(function () {
       var list = $('#psList');
-      if (list && !S.ps) list.innerHTML = '<div class="panel panel-pad muted sm">급등전 후보를 불러오지 못했습니다. 새로고침을 누르거나 잠시 후 다시 시도해 주세요.</div>';
+      if (list && !S.ps) list.innerHTML = '<div class="panel panel-pad muted sm">급등 레이더를 불러오지 못했습니다. 새로고침을 누르거나 잠시 후 다시 시도해 주세요.</div>';
+      var sl = $('#srList');
+      if (sl && !S.ps) sl.innerHTML = '<div class="panel panel-pad muted sm">급등 레이더를 불러오지 못했습니다. 새로고침(↻)을 눌러 다시 시도해 주세요.</div>';
+    }).then(function (r) {
+      if (btn) btn.classList.remove('busy');
+      return r;
     });
   }
   function psTick() {
+    var txt = PS_POLL / 1000 + '초 자동';
+    if (!S.autoRefresh) txt = '자동갱신 꺼짐';
+    else if (S.psAt) txt = Math.max(0, Math.ceil((PS_POLL - (Date.now() - S.psAt)) / 1000)) + '초 후 갱신';
     var t = $('#psTimer');
-    if (!t) return;
-    if (!S.autoRefresh) { t.textContent = '자동갱신 꺼짐'; return; }
-    if (!S.psAt) { t.textContent = '15초 자동'; return; }
-    var left = Math.max(0, Math.ceil((15000 - (Date.now() - S.psAt)) / 1000));
-    t.textContent = left + '초 후 갱신';
+    if (t) t.textContent = txt;
+    var t2 = $('#srTimer');
+    if (t2) t2.textContent = txt;
+  }
+
+  /* 급등 레이더 전용 폴링 — 서버가 미리 계산해 둔 값을 6초마다 확인(대부분 캐시 히트) */
+  function startPsLoop() {
+    function tick() {
+      setTimeout(function () {
+        if (S.autoRefresh && !document.hidden &&
+            !(typeof LockUI !== 'undefined' && LockUI.isLocked && LockUI.isLocked()) &&
+            !(typeof QuotaUI !== 'undefined' && QuotaUI.isClosed && QuotaUI.isClosed())) {
+          loadPreSurge();
+        }
+        tick();
+      }, PS_POLL);
+    }
+    tick();
   }
   function bindPsSeg() {
     var seg = $('#psSeg');
@@ -1187,10 +1390,22 @@
       S.psMarket = b.dataset.mkt === 'auto' ? 'auto' : b.dataset.mkt;
       $$('#psSeg [data-mkt]').forEach(function (x) { x.classList.toggle('on', x === b); });
       S.ps = null;
-      loadPreSurge();
+      loadPreSurge(true);
     });
-    var cta = $('#psCta');
-    if (cta) cta.addEventListener('click', function () { showView('presurge'); });
+    var more = $('#srMore');
+    if (more) more.addEventListener('click', function () { showView('presurge'); });
+    var rf = $('#srRefresh');
+    if (rf) rf.addEventListener('click', function () {
+      S.ps = null;
+      toast('급등 레이더를 지금 다시 계산합니다');
+      loadPreSurge(true);
+    });
+    var pr = $('#psRefresh');
+    if (pr) pr.addEventListener('click', function () {
+      S.ps = null;
+      toast('급등 레이더를 지금 다시 계산합니다');
+      loadPreSurge(true);
+    });
     setInterval(psTick, 1000);
   }
 
@@ -1330,11 +1545,7 @@
                   '&sort=' + encodeURIComponent(S.rankSort)).then(function (d) {
             if (d && d.items) { S.rank = d; renderRank(); } else ok = false;
           }),
-          getJSON('api/scan').then(function (d) { if (d && d.items) renderScan(d); else ok = false; }),
-          getJSON('api/pre-surge?market=' + encodeURIComponent(psMkt())).then(function (d) {
-            if (d && (d.items || d.count === 0)) { if (S.view === 'presurge') renderPreSurge(d); else { S.ps = d; S.psAt = Date.now(); } }
-            else ok = false;
-          })
+          getJSON('api/scan').then(function (d) { if (d && d.items) renderScan(d); else ok = false; })
         ]).then(function () {
           S.refreshMs = ok ? BASE : SLOW;
           if (S.watchOnly && S.watch.length) refreshWatchLive().then(function () { renderRank(); });
@@ -6252,7 +6463,9 @@ function sha256(ascii) {
     bindRankTools();
     syncAutoRefresh();
     startAutoRefresh();
+    startPsLoop();           /* ⚡ 급등 레이더는 6초마다 가볍게 확인(서버는 8초마다 미리 계산) */
     loadRank();
+    loadPreSurge();          /* ⚡ 최상단 급등 레이더는 첫 화면에서 바로 채운다 */
     syncAutoBtn();
     startMarketClock();
     var ab = $('#msAuto');

@@ -36,12 +36,12 @@
   } catch (e) {}
 })();
 </script>
-<script src="config.js?v=3.9.0"></script>
-<script src="invite-gate.js?v=3.9.0"></script>
+<script src="config.js?v=3.9.6"></script>
+<script src="invite-gate.js?v=3.9.6"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.9.0">
-<link rel="stylesheet" href="standalone.css?v=3.9.0">
+<link rel="stylesheet" href="styles.css?v=3.9.6">
+<link rel="stylesheet" href="standalone.css?v=3.9.6">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=20261212c">
@@ -89,13 +89,13 @@
     <button class="drawer-x" id="drawerClose" aria-label="메뉴 닫기">×</button>
   </div>
   <nav class="drawer-nav" id="drawerNav">
+    <button data-v="presurge">
+      <span class="dn-ico">⚡</span>
+      <span class="dn-tx"><b>AI 급등 레이더</b><small>급등 가능 TOP 10 · 기술적 대응치</small></span>
+    </button>
     <button data-v="scan" class="on">
       <span class="dn-ico">📡</span>
       <span class="dn-tx"><b>실시간 스캔</b><small>모멘텀 · 🟣 급등 가능성</small></span>
-    </button>
-    <button data-v="presurge">
-      <span class="dn-ico">⚡</span>
-      <span class="dn-tx"><b>급등전 포착 TOP 10</b><small>15초 갱신 · 초기 수급</small></span>
     </button>
     <button data-v="news">
       <span class="dn-ico">📰</span>
@@ -199,6 +199,49 @@
 
     <!-- ═══ 1. SCAN ═══ -->
     <section class="view on" id="v-scan">
+
+      <!-- ═══ 0. ⚡ AI 급등 레이더 — 화면 최상단 ═══ -->
+      <div class="sr" id="surgeRadar">
+        <div class="sr-head">
+          <div class="sr-id">
+            <span class="sr-ico" aria-hidden="true">⚡</span>
+            <span class="sr-tx">
+              <b>AI 급등 레이더</b>
+              <small>실시간 급등 가능 종목 · 기술적 대응치</small>
+            </span>
+          </div>
+          <div class="sr-tools">
+            <span class="sr-timer" id="srTimer">15초 자동</span>
+            <button class="sr-btn" id="srRefresh" type="button" aria-label="급등 레이더 새로고침">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="sr-meta">
+          <span class="chip ps-chip" id="srMarketChip">한국장</span>
+          <span class="chip" id="srSessionChip">–</span>
+          <span class="xs dim" id="srAsOf">–</span>
+        </div>
+        <div class="sr-legend">
+          <span class="sr-key"><i class="sr-dot red"></i>빨강 · 모멘텀/돌파 관찰</span>
+          <span class="sr-key"><i class="sr-dot blue"></i>파랑 · 과열/이탈 주의</span>
+          <span class="sr-key"><i class="sr-dot gray"></i>중립</span>
+        </div>
+
+        <div class="sr-ai" id="srAi">
+          <span class="sr-ai-k" id="srAiK">🧠 AI 해석</span>
+          <span class="sr-ai-tx" id="srAiTx">포착 종목의 지표를 해석하는 중입니다…</span>
+        </div>
+
+        <div class="sr-list" id="srList">
+          <div class="panel panel-pad muted sm">실시간 급등 후보를 계산하는 중입니다…</div>
+        </div>
+
+        <button class="sr-more" id="srMore" type="button">TOP 10 전체 · 종목별 대응치 펼쳐 보기 →</button>
+        <div class="sr-legal">공개 시세·기술 지표 통계이며 투자 권유가 아닙니다 · 모든 판단과 책임은 이용자 본인에게 있습니다</div>
+      </div>
+
       <div class="mkt-seg" id="scanSeg" role="tablist" aria-label="시장 선택">
         <button class="on" data-mkt="all">전체</button>
         <button data-mkt="KR">🇰🇷 한국주식</button>
@@ -211,12 +254,6 @@
         <div class="stat watch"><div class="stat-k">중립·관망</div><div class="stat-v skel">00</div></div>
         <div class="stat down"><div class="stat-k">하락·과열 주의</div><div class="stat-v skel">00</div></div>
       </div>
-
-      <button class="ps-cta" id="psCta" type="button">
-        <span class="ps-cta-i">⚡</span>
-        <span class="ps-cta-tx"><b>급등전 포착 TOP 10</b><small>아직 달아오르기 전, 초기 수급·돌파 징후 10종목 · 15초 갱신</small></span>
-        <span class="ps-cta-go">보기 →</span>
-      </button>
 
       <div class="panel panel-pad" id="scanBrief">
         <div class="row wrap" style="gap:8px;margin-bottom:6px">
@@ -266,12 +303,13 @@
       </div>
     </section>
 
-    <!-- ═══ 1-2. ⚡ 급등전 포착 TOP 10 ═══ -->
+    <!-- ═══ 1-2. ⚡ AI 급등 레이더 — 급등 가능 TOP 10 + 기술적 대응치 ═══ -->
     <section class="view" id="v-presurge">
       <div class="ps-seg" id="psSeg" role="tablist" aria-label="시장 선택">
         <button class="on" data-mkt="auto">자동</button>
         <button data-mkt="KR">🇰🇷 한국장</button>
         <button data-mkt="US">🇺🇸 미국장</button>
+        <button class="ps-refresh" id="psRefresh" type="button" aria-label="지금 바로 다시 계산">↻ 지금 갱신</button>
       </div>
 
       <div class="panel panel-pad ps-brief">
@@ -282,10 +320,19 @@
           <span class="chip ps-timer" id="psTimer">15초 자동</span>
         </div>
         <div class="ps-lead" id="psLead">급등 직전 구간(한국 +1.0~+9.5% · 미국 +1.5~+12.0%)의 종목만 모아 AI 판단점수 상위 10개를 유지합니다.</div>
+        <div class="ps-legend">
+          <span class="sr-key"><i class="sr-dot red"></i>빨강 · 모멘텀/돌파 관찰</span>
+          <span class="sr-key"><i class="sr-dot blue"></i>파랑 · 과열/이탈 주의</span>
+        </div>
+      </div>
+
+      <div class="panel panel-pad ps-ai" id="psAi">
+        <div class="ps-ai-k">🧠 AI 해석 <span class="xs dim" id="psAiMeta"></span></div>
+        <div class="ps-ai-tx" id="psAiTx">AI가 지금 포착 종목의 지표를 해석하는 중입니다…</div>
       </div>
 
       <div class="sec-head">
-        <span class="sec-idx">⚡</span><span class="sec-title">급등전 포착 TOP 10</span>
+        <span class="sec-idx">⚡</span><span class="sec-title">급등 가능 TOP 10 · 기술적 대응치</span>
         <span class="sec-note" id="psNote">PRE-SURGE</span>
       </div>
       <div class="ps-events" id="psEvents"></div>
@@ -298,8 +345,12 @@
         거래량 급증 배수·이평선 돌파·20일 고가 돌파·볼린저 응축·눌림 반등·RSI 구간·MACD·외국인·기관 순유입을
         가중 합산한 0~100점 상위 10개입니다. 15초마다 다시 계산하며, 상한을 넘어 급등 구간에 들어간 종목은
         즉시 제외하고 다음 후보로 채웁니다. 점수와 신호는 참고용 통계 수치이며 투자 권유가 아닙니다.
+        <br><b>기술적 대응치</b> — 단기 지지 구간·1차/2차 상단 기준선은 최근 일봉의 스윙 고·저점 군집과 5·20일 평균,
+        볼린저밴드, ATR(14)로 계산합니다. 이탈 기준은 지지 구간 아래로 ATR의 0.5배 미달한 지점이며,
+        추정 매집 평단은 최근 20·60일 거래량 가중 평균(VWAP)과 최대 거래량 가격대(POC)로 추정한 통계치입니다.
+        실제 특정 주체의 계좌 평단가가 아니며, 어떤 가격에서도 거래를 권유하지 않습니다.
       </div>
-      <div class="legal-line">⚖️ 본 화면의 순위·점수는 공개 시세·거래량 기반 통계 계산 결과이며, 특정 종목의 거래를 권유·지시하지 않습니다. 모든 판단과 책임은 이용자 본인에게 있습니다.</div>
+      <div class="legal-line">⚖️ 본 화면의 순위·점수·대응치는 공개 시세·거래량 기반 통계 계산 결과이며, 특정 종목의 거래를 권유·지시하지 않습니다. 모든 판단과 책임은 이용자 본인에게 있습니다.</div>
     </section>
 
     <!-- ═══ 2. NEWS ═══ -->
@@ -732,11 +783,11 @@
    카카오톡 인앱 + 초대 링크로 통과했거나, 관리자 PIN 으로 통과한 창에서만 실행된다. */
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
-  document.write('<scr' + 'ipt src="bridge.js?v=3.9.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.9.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.9.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="bridge.js?v=3.9.6"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.9.6"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.9.6"></scr' + 'ipt>');
 })();
 </script>
-<script src="pwa-update.js?v=20261215c" data-pwa="update" defer></script>
+<script src="pwa-update.js?v=20261216a" data-pwa="update" defer></script>
 </body>
 </html>

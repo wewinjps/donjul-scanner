@@ -59,6 +59,17 @@ LOADER = """<script>
 </script>""" % {"v": VERSION}
 
 
+RADAR_MARK = "AI 급등 레이더"     # 2026-12-16 화면 최상단 코너 — 이 저장소에만 있는 변경
+
+
+def _has_radar(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return RADAR_MARK in f.read()
+    except Exception:
+        return False
+
+
 def md5(p):
     with open(p, "rb") as f:
         return hashlib.md5(f.read()).hexdigest()
@@ -97,9 +108,14 @@ def main():
 
     # 1) 원본 스크립트·스타일 복사 (피클 미니앱과 화면이 갈라지지 않게)
     drift = []
+    guard = []
     for name in COPY:
         s, d = os.path.join(SRC, name), os.path.join(HERE, name)
         if not os.path.exists(d) or md5(s) != md5(d):
+            # 원본(미니앱)에 없는 '급등 레이더' 변경을 덮어써 되돌리지 않는다
+            if name == "app.js" and _has_radar(d) and not _has_radar(s):
+                guard.append(name)
+                continue
             drift.append(name)
             if not check_only:
                 shutil.copyfile(s, d)
@@ -118,7 +134,9 @@ def main():
         return 0 if ok else 1
 
     for name in COPY:
-        print("copy  %-12s %s" % (name, "갱신" if name in drift else "그대로"))
+        print("copy  %-12s %s" % (name, "갱신" if name in drift else ("보존(레이더 변경)" if name in guard else "그대로")))
+    if guard:
+        print("주의: 원본 미니앱에 없는 화면 변경이 있어 %s 는 그대로 둡니다(레이더 코너)." % ", ".join(guard))
     print("build %-12s %s" % ("index.html", "갱신" if page_changed else "그대로"))
 
     need = ["manifest.json", "sw.js", "bridge.js", "invite-gate.js", "admin-room.js", "pwa-install.js", "standalone.css",
