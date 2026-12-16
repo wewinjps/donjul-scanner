@@ -205,3 +205,5 @@ body.djs-has-install .app { padding-bottom: calc(118px + env(safe-area-inset-bot
 .sr-chip b { font-family: var(--f-n); color: var(--tx-3); font-weight: 700; margin-right: 3px; }
 .sr-chip .up { color: var(--up); }
 .sr-chip .down { color: var(--down); }
+/* 기준 시각은 한 줄을 다 쓰게 해 좁은 화면에서 잘리지 않게 한다 */
+.sr-meta #srAsOf { flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.45; }

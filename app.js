@@ -1246,8 +1246,9 @@
     var sc = $('#srSessionChip');
     if (sc) sc.textContent = (d.session || '–') + (d.snapshot ? ' · 직전 거래일' : '');
     var as = $('#srAsOf');
-    if (as) as.textContent = (d.asOf ? '기준 ' + d.asOf : '') +
+    if (as) as.textContent = (d.asOf ? '기준 ' + String(d.asOf).slice(-8) : '') +
       (d.age != null ? ' · ' + (d.age < 1 ? '방금 계산' : Math.round(d.age) + '초 전 계산') : '') +
+      (d.snapshot ? ' · 직전 거래일' : '') +
       (d.stale ? ' · 갱신 중' : '');
     var aiTx = $('#srAiTx');
     var aiK = $('#srAiK');
