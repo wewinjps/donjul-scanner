@@ -5842,7 +5842,7 @@ function sha256(ascii) {
         '<div class="ccs-admh">보유 중 가상 포지션</div><div id="ppPos" class="pp-pos"><div class="mut sm">불러오는 중…</div></div>' +
         '<div class="ccs-admh">최근 모의 체결 내역 <small>시간 · 종목 · 진입/청산가 · 수수료 · 순손익</small></div>' +
         '<div class="pp-tblwrap"><table class="pp-tbl"><thead><tr>' +
-          '<th>시간</th><th>종목</th><th>진입 → 청산가</th><th>수수료<br><small>왕복 0.10%+슬립 0.02%</small></th><th>순손익</th>' +
+          '<th>시간</th><th>종목</th><th>진입 → 청산가</th><th>수수료·슬립<br><small>왕복 0.10%+0.02%</small></th><th>순손익</th>' +
         '</tr></thead><tbody id="ppTradeBody"><tr><td colspan="5" class="mut">아직 모의 체결이 없습니다. [▶ 1회 스캔·시뮬 실행]을 누르면 스캔과 가상 원장 계산을 시작합니다.</td></tr></tbody></table></div>' +
         '<div class="ccs-admh">최근 스캔 신호 상위 <small>점수 · RSI · 거래량 배수</small></div>' +
         '<div id="ppScan" class="pp-scan"><div class="mut sm">스캔 전</div></div>' +
@@ -6212,7 +6212,8 @@ function sha256(ascii) {
         ".pp-posr b{font-size:12px;font-weight:900}",
         ".pp-tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;margin:0 0 6px;background:var(--ccs-soft,#F7F3E9)}",
         ".pp-tbl{width:100%;border-collapse:collapse;font-size:9.8px;table-layout:fixed}",
-        ".pp-tbl th{position:sticky;top:0;background:var(--ccs-soft,#F7F3E9);color:var(--ccs-mut,#5B675F);font-weight:800;text-align:left;padding:5px 6px;border-bottom:1px solid var(--ccs-line,#E3DAC7);white-space:nowrap;font-size:9.4px}",
+        ".pp-tbl th{position:sticky;top:0;background:var(--ccs-soft,#F7F3E9);color:var(--ccs-mut,#5B675F);font-weight:800;text-align:left;padding:5px 4px;border-bottom:1px solid var(--ccs-line,#E3DAC7);font-size:9.4px}",
+        ".pp-tbl th small{display:block;font-weight:700;font-size:8px;line-height:1.25;white-space:normal}",
         ".pp-tbl td{padding:5px 4px;border-bottom:1px dashed var(--ccs-line,#E3DAC7);vertical-align:top;line-height:1.35;overflow-wrap:anywhere}",
         ".pp-tbl th:nth-child(1),.pp-tbl td:nth-child(1){width:56px}",
         ".pp-tbl th:nth-child(2),.pp-tbl td:nth-child(2){width:76px}",
