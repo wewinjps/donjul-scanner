@@ -5982,7 +5982,7 @@ function sha256(ascii) {
           var head = '<div class="mut sm">' + esc(hhmmss(ls.at)) + ' 기준 · ' + (ls.count || 0) + '종목 스캔 · 진입 조건 충족 ' +
             (ls.passed || 0) + ' · 거래 가능 ' + (ls.tradable || 0) + (skTxt ? ' · 건너뜀: ' + esc(skTxt) : '') + '</div>';
           q("ppScan").innerHTML = head + sc.map(function (c, i) {
-            return '<div class="pp-scn"><span class="rk">' + (i + 1) + '</span>' +
+            return '<div class="pp-scn"><span class="pp-rk">' + (i + 1) + '</span>' +
               '<b>' + esc(c.name) + '</b>' +
               '<span class="sc' + (c.pass ? " on" : "") + '">' + (c.score != null ? Number(c.score).toFixed(0) + '점' : '–') + '</span>' +
               '<small>' + esc((c.signal || []).join(" · ") || (c.reasons || []).join(" · ") || "–") +
@@ -6224,7 +6224,7 @@ function sha256(ascii) {
         ".pp-scan{border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;padding:5px 8px;margin:0 0 6px;background:var(--ccs-soft,#F7F3E9)}",
         ".pp-scn{display:flex;gap:6px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--ccs-line,#E3DAC7);font-size:10.2px;line-height:1.4}",
         ".pp-scn:last-child{border-bottom:0}",
-        ".pp-scn .rk{flex:0 0 16px;color:var(--ccs-mut,#5B675F);font-weight:800}",
+        ".pp-scn .pp-rk{flex:0 0 18px;color:var(--ccs-mut,#5B675F);font-weight:800;font-size:10px}",
         ".pp-scn b{flex:0 0 auto}",
         ".pp-scn .sc{flex:0 0 auto;font-weight:900}",
         ".pp-scn .sc.on{color:#1B7A46}",
