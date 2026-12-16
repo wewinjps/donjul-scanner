@@ -4674,7 +4674,7 @@
     }
     function sysOf(s) { return (s && String(s).trim()) ? String(s) : SYS; }
     function geminiAsk(key, q, brief, sys) {
-      var GM = ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+      var GM = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"];
       return (function go(i) {
         var url = "https://generativelanguage.googleapis.com/v1beta/models/" + GM[i] + ":generateContent?key=" + encodeURIComponent(key);
         return post(url, {
@@ -4693,7 +4693,7 @@
     }
     function groqAsk(key, q, brief, sys) {
       return post("https://api.groq.com/openai/v1/chat/completions", {
-        model: "llama-3.3-70b-versatile", temperature: brief ? 0.2 : 0.6,
+        model: (brief ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b"), temperature: brief ? 0.2 : 0.6,
         max_tokens: brief ? 220 : 1200,
         messages: [{ role: "system", content: sysOf(sys) }, { role: "user", content: q }]
       }, { "Content-Type": "application/json", Authorization: "Bearer " + key }, brief ? 15000 : 40000).then(function (r) {
@@ -4703,7 +4703,7 @@
       });
     }
     function orAsk(key, q, brief, sys) {
-      var MODELS = ["meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.2-24b-instruct:free"];
+      var MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"];
       return (function go(i) {
         return post("https://openrouter.ai/api/v1/chat/completions", {
           model: MODELS[i], temperature: brief ? 0.2 : 0.6, max_tokens: brief ? 220 : 1200,
