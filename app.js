@@ -6494,6 +6494,25 @@ function sha256(ascii) {
     });
   }
 
+  /* ── 서버 워밍(0원) — Render 무료 15분 슬립으로 첫 응답이 느려지지 않게 ──
+     앱을 열 때·다시 보일 때·4분마다 가벼운 공개 GET(/api/ai/warm)을 찔러 둔다.
+     실패해도 앱 동작에는 영향 없다(외부 AI 호출 없음). */
+  (function prewarm() {
+    var base = String(window.DONJUL_API || '').replace(/\/+$/, '');
+    if (!base) return;
+    var last = 0;
+    function ping(force) {
+      if (document.hidden && !force) return;
+      var t = Date.now();
+      if (!force && t - last < 180000) return;
+      last = t;
+      try { fetch(base + '/api/ai/warm', { mode: 'cors', cache: 'no-store' }).catch(function () {}); } catch (e) {}
+    }
+    ping(true);
+    setInterval(function () { ping(false); }, 240000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) ping(false); });
+  })();
+
   LockUI.mount();
   QuotaUI.mount();
   Drawer.mount();
