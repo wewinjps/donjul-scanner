@@ -5815,6 +5815,293 @@ function sha256(ascii) {
       });
     }
 
+    /* ── ④ 🧪 모의 단타 랩 (관리자 전용 · 가상 10만 원 원장) ──
+       · 인증을 통과해 이 패널이 열린 뒤에만 HTML 이 붙는다(일반 화면 DOM 노출 0건).
+       · 실제 주문·계좌·결제 호출 0건 — 공개 실시간 시세로 가상 원장만 계산한다.
+       · 원장 정본은 서버(DATA_DIR/paper_state.json), 이 브라우저 localStorage 에도 백업한다. */
+    function buildPaper(sec) {
+      var BK = "cs.paper.backup.v1";
+      var PP = { tok: "", exp: 0, busy: false, auto: 0, resetTimer: 0 };
+      sec.innerHTML =
+        '<div class="ccs-admh pp-h">🧪 모의 단타 랩 <span class="pp-tag">10만 원 · 수수료 0.1% 반영</span></div>' +
+        '<div class="ccs-admnote">실제 주문·계좌 연동·결제 0건 — 공개 실시간 시세로 가상 원장만 계산합니다. ' +
+        '왕복 수수료 0.10% + 슬리피지 0.02% 를 숨기지 않고 차감한 순손익입니다.</div>' +
+        '<div class="pp-stats">' +
+          '<div class="pp-stat"><span>현재 가상 잔고</span><b id="ppEquity">–</b><em id="ppEquitySub">–</em></div>' +
+          '<div class="pp-stat"><span>누적 순손익 (수수료 차감 후)</span><b id="ppNet">–</b><em id="ppNetSub">–</em></div>' +
+          '<div class="pp-stat"><span>승률</span><b id="ppWinRate">–</b><em id="ppWinSub">–</em></div>' +
+          '<div class="pp-stat"><span>총 거래 횟수</span><b id="ppTrades">–</b><em id="ppMdd">–</em></div>' +
+        '</div>' +
+        '<div class="ccs-admacts pp-acts">' +
+          '<button type="button" class="p" id="ppTick">▶ 1회 스캔·시뮬 실행</button>' +
+          '<button type="button" id="ppAuto">🔄 자동 갱신 OFF</button>' +
+          '<button type="button" id="ppReset">↺ 10만 원 초기화</button>' +
+        '</div>' +
+        '<div class="pp-status" id="ppStatus">모의 원장을 불러오는 중…</div>' +
+        '<div class="pp-rule" id="ppRule"></div>' +
+        '<div class="ccs-admh">보유 중 가상 포지션</div><div id="ppPos" class="pp-pos"><div class="mut sm">불러오는 중…</div></div>' +
+        '<div class="ccs-admh">최근 모의 체결 내역 <small>시간 · 종목 · 진입/청산가 · 수수료 · 순손익</small></div>' +
+        '<div class="pp-tblwrap"><table class="pp-tbl"><thead><tr>' +
+          '<th>시간</th><th>종목</th><th>진입 → 청산가</th><th>수수료<br><small>왕복 0.10%+슬립 0.02%</small></th><th>순손익</th>' +
+        '</tr></thead><tbody id="ppTradeBody"><tr><td colspan="5" class="mut">아직 모의 체결이 없습니다. [▶ 1회 스캔·시뮬 실행]을 누르면 스캔과 가상 원장 계산을 시작합니다.</td></tr></tbody></table></div>' +
+        '<div class="ccs-admh">최근 스캔 신호 상위 <small>점수 · RSI · 거래량 배수</small></div>' +
+        '<div id="ppScan" class="pp-scan"><div class="mut sm">스캔 전</div></div>' +
+        '<div class="pp-backup" id="ppBackup" hidden></div>' +
+        '<div class="pp-note">※ 참고용 모의 시뮬레이션 결과이며 투자 권유가 아닙니다. 실제 거래·주문은 하지 않습니다.</div>';
+
+      var q = function (id) { return $("[id='" + id + "']", sec); };
+
+      function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
+      function won(v) {
+        if (v == null || isNaN(v)) return "–";
+        var n = Math.round(Number(v));
+        return (n < 0 ? "-" : "") + Math.abs(n).toLocaleString("ko-KR") + "원";
+      }
+      function signed(v) {
+        if (v == null || isNaN(v)) return "–";
+        var n = Number(v);
+        return (n > 0 ? "+" : n < 0 ? "-" : "") + Math.abs(Math.round(n)).toLocaleString("ko-KR") + "원";
+      }
+      function pctTx(v) {
+        if (v == null || isNaN(v)) return "–";
+        var n = Number(v);
+        return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+      }
+      function priceTx(v, cur) {
+        if (v == null || isNaN(v)) return "–";
+        var n = Number(v);
+        if (cur === "USD") return "$" + n.toFixed(2);
+        if (n >= 1000) return Math.round(n).toLocaleString("ko-KR") + "원";
+        if (n >= 100) return n.toFixed(1) + "원";
+        return n.toFixed(2) + "원";
+      }
+      function cls(v) { var n = Number(v) || 0; return n > 0 ? "up" : n < 0 ? "down" : "flat"; }
+      function kindTx(k) { return k === "coin" ? "코인" : k === "us" ? "미국" : k === "fx" ? "환율" : "한국"; }
+      function hhmmss(s) { s = String(s || ""); return s.length >= 19 ? s.slice(11, 19) : (s || "–"); }
+      function mmddhhmm(s) { s = String(s || ""); return s.length >= 16 ? s.slice(5, 16) : (s || "–"); }
+
+      function token() {
+        var now = Date.now() / 1000;
+        if (PP.tok && PP.exp - 60 > now) return Promise.resolve(PP.tok);
+        var pin = String(SESS.pin || "");
+        if (!pin) return Promise.resolve("");
+        return fetch(withDev("api/desk/token"), {
+          method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ pin: pin })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+          if (d && d.ok && d.token) { PP.tok = d.token; PP.exp = Number(d.exp) || (now + 7200); return PP.tok; }
+          return "";
+        }).catch(function () { return ""; });
+      }
+      function call(path, method, body) {
+        return token().then(function (t) {
+          if (!t) throw new Error("관리자 인증이 만료되었습니다. 다시 인증해 주세요.");
+          var h = { "Accept": "application/json", "Cache-Control": "no-store", "X-Desk-Token": t };
+          if ((method || "GET") === "POST") h["Content-Type"] = "application/json";
+          var ctl = new AbortController();
+          var timer = setTimeout(function () { ctl.abort(); }, 60000);
+          return fetch(withDev(path), {
+            method: method || "GET", headers: h,
+            body: (method || "GET") === "POST" ? JSON.stringify(body || {}) : undefined,
+            signal: ctl.signal
+          }).then(function (r) { return r.json(); }).finally(function () { clearTimeout(timer); });
+        });
+      }
+
+      function note(txt, bad) {
+        var el2 = q("ppStatus");
+        if (!el2) return;
+        if (bad) el2.innerHTML = '<span class="bad">' + esc(txt) + '</span>';
+        else el2.textContent = txt;
+      }
+
+      function render(d) {
+        if (!d || d.ok === false) {
+          note(((d && d.error) || "모의 원장을 불러오지 못했습니다.") +
+               (d && d.adminOnly ? " — 관리자 인증을 다시 해 주세요." : ""), true);
+          return false;
+        }
+        var s = d.summary || {}, p = d.params || {};
+        var eqEl = q("ppEquity");
+        eqEl.textContent = won(s.equity);
+        eqEl.className = cls(s.netPnl);
+        q("ppEquitySub").textContent = "현금 " + won(s.cash) + " · 보유 " + (s.positionsCount || 0) + "/" + (p.maxPositions || 3);
+        var netEl = q("ppNet");
+        netEl.textContent = signed(s.netPnl) + " (" + pctTx(s.netPnlPct) + ")";
+        netEl.className = cls(s.netPnl);
+        q("ppNetSub").textContent = "실현 " + signed(s.realizedPnl) + " · 평가 " + signed(s.unrealizedPnl) + " · 비용 " + won(s.costTotal);
+        q("ppWinRate").textContent = (s.winRate == null ? "–" : Number(s.winRate).toFixed(1) + "%");
+        q("ppWinSub").textContent = "승 " + (s.wins || 0) + " · 패 " + (s.losses || 0);
+        q("ppTrades").textContent = (s.tradesCount || 0) + "회";
+        q("ppMdd").textContent = "최대 낙폭(MDD) " + (s.mddPct == null ? "–" : Number(s.mddPct).toFixed(2) + "%");
+
+        var stTxt = "기준 " + hhmmss(d.asOf) + " · 스캔 " + (s.tickCount || 0) + "틱 · 수수료 " + won(s.feesTotal) + " + 슬립 " + won(s.slipTotal);
+        if (s.halted) stTxt += " · ⛔ " + (s.haltReason || "당일 자동 중단") + " (다음 날 자동 해제)";
+        else stTxt += " · 당일 " + pctTx(s.dayPnlPct) + " (한도 -" + (p.dailyLossLimitPct || 3) + "% · 진입 " + (s.dayEntries || 0) + "/" + (p.maxDailyEntries || 6) + ")";
+        note(stTxt, false);
+
+        q("ppRule").textContent = "규칙 · " + (p.rule || "") +
+          " | 1회 비중 " + (p.positionPct || 20) + "% · 방어선 -" + (p.stopPct || 1.5) + "% · 청산선 +" + (p.takePct || 1.5) +
+          "% · 트레일링 +" + (p.trailArmPct || 1.2) + "% 후 고점 -" + (p.trailGapPct || 0.5) + "% · RSI " + (p.rsiExit || 55) +
+          " 회복 청산 · 보유 " + (p.maxHoldMinutes || 240) + "분 초과 청산";
+
+        var pos = d.positions || [];
+        if (!pos.length) q("ppPos").innerHTML = '<div class="mut sm">보유 중인 가상 포지션이 없습니다.</div>';
+        else q("ppPos").innerHTML = pos.map(function (it) {
+          return '<div class="pp-posrow">' +
+            '<div class="pp-posl"><b>' + esc(it.name) + '</b><span class="pp-kind">' + kindTx(it.kind) + '</span>' +
+            '<small>진입 ' + priceTx(it.entryPx, it.currency) + ' · ' + hhmmss(it.entryAt) + ' · 점수 ' + (it.score != null ? Number(it.score).toFixed(0) : "–") + '</small></div>' +
+            '<div class="pp-posr"><b class="' + cls(it.unrealPct) + '">' + pctTx(it.unrealPct) + '</b>' +
+            '<small>' + signed(it.unrealKrw) + ' · 평가 ' + won(it.valueKrw) + '</small></div></div>';
+        }).join("");
+
+        var tr = d.trades || [];
+        if (!tr.length) {
+          q("ppTradeBody").innerHTML = '<tr><td colspan="5" class="mut">아직 모의 체결이 없습니다. [▶ 1회 스캔·시뮬 실행]을 누르면 스캔과 가상 원장 계산을 시작합니다.</td></tr>';
+        } else {
+          q("ppTradeBody").innerHTML = tr.map(function (t) {
+            var cost = (Number(t.feeKrw) || 0) + (Number(t.slipKrw) || 0);
+            return '<tr>' +
+              '<td>' + esc(mmddhhmm(t.at)) + '<small>' + Math.max(0, Math.round((t.holdSec || 0) / 60)) + '분 보유</small></td>' +
+              '<td><b>' + esc(t.name) + '</b><small>' + kindTx(t.kind) + ' · ' + esc(t.reason || "") + '</small></td>' +
+              '<td>' + priceTx(t.entryPx, t.currency) + '<small>→ ' + priceTx(t.exitPx, t.currency) + '</small></td>' +
+              '<td>' + won(cost) + '<small>수수료 ' + won(t.feeKrw) + '<br>슬립 ' + won(t.slipKrw) + '</small></td>' +
+              '<td class="' + cls(t.netPnl) + '"><b>' + signed(t.netPnl) + '</b><small>' + pctTx(t.netPct) + '</small></td>' +
+              '</tr>';
+          }).join("");
+        }
+
+        var sc = (d.lastScan && d.lastScan.candidates) || [];
+        if (!sc.length) {
+          q("ppScan").innerHTML = '<div class="mut sm">아직 스캔 기록이 없습니다. [▶ 1회 스캔·시뮬 실행]을 누르세요.</div>';
+        } else {
+          var ls = d.lastScan || {};
+          var sk = ls.skip || {};
+          var skTxt = Object.keys(sk).filter(function (k) { return sk[k] > 0; })
+            .map(function (k) { return k + " " + sk[k]; }).join(" · ");
+          var head = '<div class="mut sm">' + esc(hhmmss(ls.at)) + ' 기준 · ' + (ls.count || 0) + '종목 스캔 · 진입 조건 충족 ' +
+            (ls.passed || 0) + ' · 거래 가능 ' + (ls.tradable || 0) + (skTxt ? ' · 건너뜀: ' + esc(skTxt) : '') + '</div>';
+          q("ppScan").innerHTML = head + sc.map(function (c, i) {
+            return '<div class="pp-scn"><span class="rk">' + (i + 1) + '</span>' +
+              '<b>' + esc(c.name) + '</b>' +
+              '<span class="sc' + (c.pass ? " on" : "") + '">' + (c.score != null ? Number(c.score).toFixed(0) + '점' : '–') + '</span>' +
+              '<small>' + esc((c.signal || []).join(" · ") || (c.reasons || []).join(" · ") || "–") +
+              (c.pass ? ' → ' + (c.tradable ? '진입 가능' : '장 마감(대기)') : '') +
+              (((c.signal || []).join(" ").indexOf("RSI") >= 0) ? '' : ' · RSI ' + (c.rsi == null ? '–' : c.rsi)) +
+              (c.vratio == null ? '' : ' · 거래량 ' + c.vratio + '배') + '</small></div>';
+          }).join("");
+        }
+
+        PP.tickN = Number(s.tickCount) || 0;
+        /* 서버 원장이 브라우저 백업보다 최신일 때만 백업을 덮어쓴다.
+           Render 임시 디스크가 초기화돼 tickCount 가 0 으로 돌아오면 백업을 지키고 복원 버튼을 띄운다. */
+        try {
+          if (d.state) {
+            var b0 = readBackup();
+            var prevN = b0 ? (Number(b0.state.tickCount) || 0) : -1;
+            if (!b0 || (Number(d.state.tickCount) || 0) >= prevN) {
+              localStorage.setItem(BK, JSON.stringify({ t: Date.now(), state: d.state }));
+            }
+          }
+        } catch (e) {}
+        showBackup();
+        return true;
+      }
+
+      function readBackup() {
+        try { var j = JSON.parse(localStorage.getItem(BK) || "null"); return (j && j.state && j.state.v === 1) ? j : null; } catch (e) { return null; }
+      }
+      function showBackup() {
+        var box = q("ppBackup"); if (!box) return;
+        var b = readBackup();
+        if (!b) { box.hidden = true; return; }
+        var d0 = new Date(b.t || Date.now());
+        var when = ("0" + (d0.getMonth() + 1)).slice(-2) + "/" + ("0" + d0.getDate()).slice(-2) + " " +
+                   ("0" + d0.getHours()).slice(-2) + ":" + ("0" + d0.getMinutes()).slice(-2);
+        var trades = (b.state.trades || []).length;
+        var newer = (Number(b.state.tickCount) || 0) > (PP.tickN || 0);
+        box.hidden = false;
+        box.innerHTML = "💾 이 기기 백업: " + when + " · 가상 잔고 " + won(b.state.cash) + " · 거래 " + trades + "건" +
+          (newer ? " · <b>서버 원장보다 최신</b>" : "") +
+          ' <button type="button" id="ppRestore">서버로 복원</button>';
+        var bt = q("ppRestore");
+        if (bt) bt.addEventListener("click", function () {
+          bt.disabled = true;
+          call("api/admin/paper/restore", "POST", { state: b.state }).then(function (d) {
+            if (render(d)) note("백업 원장을 서버로 복원했습니다.", false);
+          }).catch(function (e) { note((e && e.message) || "복원하지 못했습니다.", true); })
+            .finally(function () { bt.disabled = false; });
+        });
+      }
+
+      function runTick() {
+        if (PP.busy) return;
+        PP.busy = true;
+        var b = q("ppTick"); if (b) b.disabled = true;
+        note("실시간 시세로 스캔·시뮬레이션 중…", false);
+        call("api/admin/paper/tick", "POST", {}).then(function (d) {
+          if (!render(d)) return;
+          var ev = (d.tick && d.tick.events) || [];
+          var ent = ev.filter(function (x) { return x.type === "entry"; });
+          var ex = ev.filter(function (x) { return x.type === "exit"; });
+          var msg = "스캔 " + ((d.tick && d.tick.scanned) || 0) + "종목";
+          if (ent.length) msg += " · 가상 진입 " + ent.length + "건(" + ent.map(function (x) { return x.name; }).join(", ") + ")";
+          if (ex.length) msg += " · 가상 청산 " + ex.length + "건(" + ex.map(function (x) { return x.name; }).join(", ") + ")";
+          if (!ent.length && !ex.length) msg += " · 진입 조건 충족 종목 없음(횡보·거래량 부족 구간은 건너뜁니다)";
+          note(msg + " · 기준 " + hhmmss(d.asOf), false);
+        }).catch(function (e) {
+          note((e && e.message) || "스캔을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.", true);
+        }).finally(function () {
+          PP.busy = false;
+          if (b) b.disabled = false;
+        });
+      }
+
+      function stopAuto() {
+        if (PP.auto) { clearInterval(PP.auto); PP.auto = 0; }
+        var a = q("ppAuto");
+        if (a) a.textContent = "🔄 자동 갱신 OFF";
+      }
+
+      q("ppTick").addEventListener("click", runTick);
+      q("ppAuto").addEventListener("click", function () {
+        if (PP.auto) { stopAuto(); note("자동 갱신을 껐습니다.", false); return; }
+        PP.auto = setInterval(function () {
+          if (!sessionOk()) { stopAuto(); return; }
+          if (document.hidden || PP.busy) return;
+          runTick();
+        }, 30000);
+        var a = q("ppAuto"); if (a) a.textContent = "🔄 자동 갱신 ON (30초)";
+        note("자동 갱신을 켰습니다. 30초마다 1틱(스캔·가상 원장 계산)을 실행합니다.", false);
+        runTick();
+      });
+      q("ppReset").addEventListener("click", function () {
+        var b = q("ppReset");
+        if (!PP.resetTimer) {
+          b.textContent = "↺ 한 번 더 누르면 초기화";
+          PP.resetTimer = setTimeout(function () { PP.resetTimer = 0; if (b) b.textContent = "↺ 10만 원 초기화"; }, 4000);
+          return;
+        }
+        clearTimeout(PP.resetTimer); PP.resetTimer = 0;
+        b.textContent = "↺ 10만 원 초기화";
+        b.disabled = true;
+        try { localStorage.removeItem(BK); } catch (e) {}
+        call("api/admin/paper/reset", "POST", {}).then(function (d) {
+          try { localStorage.removeItem(BK); } catch (e) {}
+          if (render(d)) note("가상 잔고를 10만 원으로 초기화했습니다. 체결 내역·승률·MDD 도 0에서 다시 시작합니다.", false);
+        }).catch(function (e) { note((e && e.message) || "초기화하지 못했습니다.", true); })
+          .finally(function () { b.disabled = false; });
+      });
+
+      /* 첫 진입: 서버의 모의 원장 상태를 불러온다(시세 호출 없음 → 즉답) */
+      call("api/admin/paper/status", "GET").then(function (d) {
+        if (render(d)) showBackup();
+      }).catch(function (e) {
+        note((e && e.message) || "모의 원장을 불러오지 못했습니다.", true);
+        showBackup();
+      });
+    }
+
     function injectCss() {
       if (document.getElementById("ccsAdmCss")) return;
       var css = [
@@ -5901,7 +6188,49 @@ function sha256(ascii) {
         ".ccs-admcopy{margin:8px 0 0}",
         ".ccs-admcopy .mut{font-size:10.6px;color:var(--ccs-mut,#5B675F);line-height:1.5;margin-bottom:4px}",
         ".ccs-admcopy .ccs-admta{min-height:56px}",
-        "@media(prefers-reduced-motion:reduce){.ccs-adm,.ccs-gate{transition:none}}"
+        "@media(prefers-reduced-motion:reduce){.ccs-adm,.ccs-gate{transition:none}}",
+        ".pp-h{margin-top:0;padding-top:0;border-top:0;font-size:13px}",
+        ".pp-tag{margin-left:6px;font-size:10px;font-weight:800;color:#6b4e06;background:#ffe9ad;border:1px solid #e0b73c;border-radius:999px;padding:2px 7px;white-space:nowrap}",
+        ".pp-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 9px}",
+        ".pp-stat{border:1px solid var(--ccs-line,#E3DAC7);border-radius:11px;background:var(--ccs-soft,#F7F3E9);padding:7px 9px;min-width:0}",
+        ".pp-stat span{display:block;font-size:10px;color:var(--ccs-mut,#5B675F);line-height:1.35}",
+        ".pp-stat b{display:block;font-size:15px;font-weight:900;letter-spacing:-.01em;margin:1px 0;overflow-wrap:anywhere}",
+        ".pp-stat em{font-style:normal;display:block;font-size:9.6px;color:var(--ccs-mut,#5B675F);line-height:1.35;overflow-wrap:anywhere}",
+        ".pp-stat b.up,.pp-posr b.up,.pp-tbl td.up b{color:#c0392b}",
+        ".pp-stat b.down,.pp-posr b.down,.pp-tbl td.down b{color:#1f5fd0}",
+        ".pp-tbl td.up,.pp-tbl td.down{font-weight:800}",
+        ".pp-acts{margin:0 0 7px}",
+        ".pp-status{border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;background:var(--ccs-soft,#F7F3E9);padding:7px 9px;font-size:10.6px;line-height:1.55;margin:0 0 6px;overflow-wrap:anywhere}",
+        ".pp-status .bad{color:#B4461F;font-weight:800}",
+        ".pp-rule{border-left:3px solid #d9a520;padding:5px 8px;margin:0 0 4px;font-size:10.2px;line-height:1.55;color:var(--ccs-mut,#5B675F);background:rgba(217,165,32,.06);border-radius:0 8px 8px 0;word-break:keep-all}",
+        ".pp-posrow{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;padding:7px 9px;margin:0 0 5px;background:var(--ccs-soft,#F7F3E9)}",
+        ".pp-posl{min-width:0}",
+        ".pp-posl b{font-size:11.5px}",
+        ".pp-posl small,.pp-posr small{display:block;font-size:9.6px;color:var(--ccs-mut,#5B675F);line-height:1.4}",
+        ".pp-kind{font-size:9px;font-weight:800;color:#6b4e06;background:#ffe9ad;border-radius:999px;padding:1px 6px;margin-left:5px}",
+        ".pp-posr{text-align:right;flex:0 0 auto}",
+        ".pp-posr b{font-size:12px;font-weight:900}",
+        ".pp-tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;margin:0 0 6px;background:var(--ccs-soft,#F7F3E9)}",
+        ".pp-tbl{width:100%;border-collapse:collapse;font-size:9.8px;table-layout:fixed}",
+        ".pp-tbl th{position:sticky;top:0;background:var(--ccs-soft,#F7F3E9);color:var(--ccs-mut,#5B675F);font-weight:800;text-align:left;padding:5px 6px;border-bottom:1px solid var(--ccs-line,#E3DAC7);white-space:nowrap;font-size:9.4px}",
+        ".pp-tbl td{padding:5px 4px;border-bottom:1px dashed var(--ccs-line,#E3DAC7);vertical-align:top;line-height:1.35;overflow-wrap:anywhere}",
+        ".pp-tbl th:nth-child(1),.pp-tbl td:nth-child(1){width:56px}",
+        ".pp-tbl th:nth-child(2),.pp-tbl td:nth-child(2){width:76px}",
+        ".pp-tbl th:nth-child(4),.pp-tbl td:nth-child(4){width:58px}",
+        ".pp-tbl th:nth-child(5),.pp-tbl td:nth-child(5){width:62px;text-align:right}",
+        ".pp-tbl tr:last-child td{border-bottom:0}",
+        ".pp-tbl td small{display:block;font-size:8.6px;color:var(--ccs-mut,#5B675F);line-height:1.35}",
+        ".pp-scan{border:1px solid var(--ccs-line,#E3DAC7);border-radius:10px;padding:5px 8px;margin:0 0 6px;background:var(--ccs-soft,#F7F3E9)}",
+        ".pp-scn{display:flex;gap:6px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--ccs-line,#E3DAC7);font-size:10.2px;line-height:1.4}",
+        ".pp-scn:last-child{border-bottom:0}",
+        ".pp-scn .rk{flex:0 0 16px;color:var(--ccs-mut,#5B675F);font-weight:800}",
+        ".pp-scn b{flex:0 0 auto}",
+        ".pp-scn .sc{flex:0 0 auto;font-weight:900}",
+        ".pp-scn .sc.on{color:#1B7A46}",
+        ".pp-scn small{color:var(--ccs-mut,#5B675F);flex:1;min-width:0;overflow-wrap:anywhere}",
+        ".pp-backup{font-size:10px;color:var(--ccs-mut,#5B675F);margin:2px 0 6px}",
+        ".pp-backup button{border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);border-radius:8px;padding:4px 8px;font-size:10px;font-weight:800;cursor:pointer;margin-left:5px}",
+        ".pp-note{font-size:9.8px;line-height:1.5;color:var(--ccs-mut,#5B675F);margin:4px 0 0}"
       ].join("");
       var st = document.createElement("style");
       st.id = "ccsAdmCss"; st.textContent = css;
@@ -6039,11 +6368,13 @@ function sha256(ascii) {
         '<div class="ccs-admtabs" role="tablist">' +
         '<button type="button" class="on" data-at="ctl" role="tab">① 제어</button>' +
         '<button type="button" data-at="upd" role="tab">② 업데이트</button>' +
-        '<button type="button" data-at="key" role="tab">③ 키</button></div>' +
+        '<button type="button" data-at="key" role="tab">③ 키</button>' +
+        '<button type="button" data-at="paper" role="tab">④ 🧪 단타 랩</button></div>' +
         '<div class="ccs-admbody">' +
         '<section class="ccs-admsec on" data-as="ctl"></section>' +
         '<section class="ccs-admsec" data-as="upd"></section>' +
         '<section class="ccs-admsec" data-as="key"></section>' +
+        '<section class="ccs-admsec" data-as="paper"></section>' +
         "</div>";
       panel.appendChild(view);
 
@@ -6072,6 +6403,7 @@ function sha256(ascii) {
       buildCtl($('[data-as="ctl"]', view));
       buildUpd($('[data-as="upd"]', view));
       buildKey($('[data-as="key"]', view));
+      buildPaper($('[data-as="paper"]', view));
       appendSecLog($('[data-as="ctl"]', view));
       appendDeskEntry($('[data-as="ctl"]', view));
       /* 관리자 전용 설치 칸 — 인증을 통과해 이 패널이 열린 뒤에만 붙는다 */

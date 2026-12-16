@@ -27,4 +27,4 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function () {});
 
 /* 버전 표식 — 2026-12-12c (관리자 설치용 sw-admin.js 와 별개, 이 파일은 자체 해제형 그대로) */
-var DJS_SW_VERSION = "20261216f";
+var DJS_SW_VERSION = "20261216g";
