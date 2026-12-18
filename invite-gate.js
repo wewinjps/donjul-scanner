@@ -478,7 +478,7 @@
       '</div>' +
       '<div class="dg-foot">' +
         '<div class="dg-admin">' +
-          '<input id="djsPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" ' +
+          '<input id="djsPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" ' +
             'spellcheck="false" placeholder="관리자 PIN" aria-label="관리자 PIN">' +
           '<button id="djsPinGo" type="button">입장</button>' +
         '</div>' +
