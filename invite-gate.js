@@ -447,6 +447,23 @@
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
   }
 
+  /* 지인 모드 — 지인 코드는 서버(/api/auth/passcode)가 검증한다. 관리자 권한은 0.
+     통과하면 그 기기의 지인(VIP) 계정 세션을 남기고 앱을 연다. (관리자 코드는 위 pinHash 경로 그대로) */
+  function friendEnter(v, cb) {
+    var E = window.CPT_ADMIN_ENTRY;
+    if (!E || !E.passcode) return cb('');
+    try {
+      E.passcode(v, 'donjul-scanner').then(function (r) {
+        var j = (r && r.body) || {};
+        if (!(r && r.status === 200 && j.ok && j.mode === 'friend')) return cb('');
+        if (E.enterFriend) { try { E.enterFriend(j, { reload: false }); } catch (e) {} }
+        try { localStorage.setItem('djs.friend.v1', '1'); } catch (e) {}
+        try { document.body.classList.add('vip-mode', 'friend-mode'); } catch (e) {}
+        cb('friend');
+      }, function () { cb(''); });
+    } catch (e) { cb(''); }
+  }
+
   /* 1단계 차단 — 카카오톡 전용 */
   function mountBlocked() {
     useCss();
@@ -477,16 +494,20 @@
       if (lockLeft() > 0) return done('잠겼습니다 · ' + clock(lockLeft()) + ' 후 다시 시도해 주세요.');
       pinHash(d, function (ok) {
         if (lockLeft() > 0) return done('잠겼습니다 · ' + clock(lockLeft()) + ' 후 다시 시도해 주세요.');
-        if (!ok) {
+        function enter() {
+          secOk();
+          sessionSet(K_PASS, CFG_TOKEN);
+          sessionSet(K_ROOM, roomMarkerNow());
+          done(true);
+        }
+        if (ok) return enter();
+        friendEnter(v, function (mode) {
+          if (mode) return enter();
           var ms = secFail();
           if (ms) { done('PIN을 5회 잘못 입력했습니다. ' + Math.round(ms / 60000) + '분 후 다시 시도해 주세요.'); lockUI(); return; }
           var left = MAXFAIL - num(secGet().f);
           return done('PIN이 올바르지 않습니다. (남은 시도 ' + left + '회)');
-        }
-        secOk();
-        sessionSet(K_PASS, CFG_TOKEN);
-        sessionSet(K_ROOM, roomMarkerNow());
-        done(true);
+        });
       });
     });
     var lg = box.querySelector('.dg-log');
@@ -524,18 +545,21 @@
         if (ok) { sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
         pinHash(d, function (isAdmin) {
           if (isAdmin) { sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
-          var o = secGet(), f = num(o.f) + 1;
-          o.f = f;
-          if (f >= MAXFAIL * 2) {
-            o.f = 0;
-            o.u = Date.now() + LOCKMS;
-            pushLog(o, 'lock', '방 비밀번호 15분 잠금');
+          friendEnter(v, function (mode) {
+            if (mode) { sessionSet(K_PASS, CFG_TOKEN); sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
+            var o = secGet(), f = num(o.f) + 1;
+            o.f = f;
+            if (f >= MAXFAIL * 2) {
+              o.f = 0;
+              o.u = Date.now() + LOCKMS;
+              pushLog(o, 'lock', '방 비밀번호 15분 잠금');
+              secSet(o);
+              return done('여러 번 잘못 입력했습니다. 15분 후 다시 시도해 주세요.');
+            }
+            pushLog(o, 'fail', '방 비밀번호 ' + f + '회');
             secSet(o);
-            return done('여러 번 잘못 입력했습니다. 15분 후 다시 시도해 주세요.');
-          }
-          pushLog(o, 'fail', '방 비밀번호 ' + f + '회');
-          secSet(o);
-          done('비밀번호가 올바르지 않습니다.');
+            done('비밀번호가 올바르지 않습니다.');
+          });
         });
       });
     });
