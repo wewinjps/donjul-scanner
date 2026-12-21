@@ -42,7 +42,7 @@
 <script src="invite-gate.js?v=3.9.12"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.9.8">
+<link rel="stylesheet" href="styles.css?v=3.9.9">
 <link rel="stylesheet" href="standalone.css?v=3.9.8">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
@@ -434,6 +434,25 @@
       <div id="deskBody">
         <div class="panel panel-pad muted sm">관리자 인증을 통과하면 8대 에이전트가 이 종목을 교차 분석합니다.</div>
       </div>
+
+      <!-- ═══ 4-C. ⏳ 타임머신 10,000회 시뮬레이션 (관리자 전용 · 일반 화면 비노출) ═══ -->
+      <div class="tm-wrap" id="tmPanel">
+        <div class="dk-top" style="margin-bottom:8px">
+          <div class="row wrap" style="gap:6px">
+            <span class="chip amber">⏳ 타임머신 10,000회</span>
+            <span class="xs dim">60일 실제 일봉 변동성 백테스트 + 몬테카를로 10,000회 · 상단 목표 도달 확률 vs 하단 기준 도달 확률</span>
+            <span class="dk-k desk-tag" style="margin-left:auto">ADMIN ONLY</span>
+          </div>
+          <div class="tm-form">
+            <label class="tm-f"><span>기준가</span><input class="input" id="tmBase" type="number" step="any" inputmode="decimal" placeholder="현재가"></label>
+            <label class="tm-f"><span>상단 목표 (빨강)</span><input class="input" id="tmTarget" type="number" step="any" inputmode="decimal" placeholder="+5%"></label>
+            <label class="tm-f"><span>하단 기준 (파랑)</span><input class="input" id="tmLower" type="number" step="any" inputmode="decimal" placeholder="-5%"></label>
+            <label class="tm-f tm-f-sm"><span>기간(거래일)</span><input class="input" id="tmHorizon" type="number" min="5" max="252" value="60" inputmode="numeric"></label>
+            <button class="btn sm gold" id="tmRun" type="button">⏳ 타임머신 10,000회</button>
+          </div>
+        </div>
+        <div id="tmOut" class="tm-out"><div class="xs dim">종목을 교차 분석하면 자동으로 타임머신 10,000회가 실행됩니다. 기준가·상단 목표·하단 기준을 바꿔 다시 돌릴 수 있습니다. · 투자 권유 아님(점검용)</div></div>
+      </div>
     </section>
 
     <!-- ═══ 5. HELP · 캡틴 AI 고객센터 (내 종목 진단 · 도우미) ═══ -->
@@ -787,7 +806,7 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.9.12"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.9.13"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.9"></scr' + 'ipt>');
 })();
 </script>

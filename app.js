@@ -3219,6 +3219,118 @@
         '</div>';
     }
 
+    /* ── ⏳ 타임머신 10,000회 시뮬레이션 (관리자 전용 · 2026-12-22 #57411·#57412) ──
+       표시는 빨강(상단 우세) · 파랑(하단 주의) · 중립 색과 "투자 권유 아님(점검용)" 문구만 쓴다. */
+    var TM = { busy: false, data: null };
+    function tmEl(id) { return document.getElementById(id); }
+    function tmNum(v, d) { return (v == null || isNaN(Number(v))) ? '–' : numTx(Number(v), d == null ? 1 : d); }
+    function tmCol(s) { return s === 'red' ? 'var(--up)' : s === 'blue' ? 'var(--down)' : 'var(--watch)'; }
+    function tmChip(s, label) {
+      var c = tmCol(s);
+      return '<span class="tm-chip" style="color:' + c + ';border-color:' + c + '55">' + esc(label || s) + '</span>';
+    }
+    function tmPrefill(price) {
+      var b = tmEl('tmBase'), t = tmEl('tmTarget'), l = tmEl('tmLower');
+      if (!b || !price || !isFinite(Number(price))) return;
+      b.value = Number(price).toFixed(2);
+      t.value = (Number(price) * 1.05).toFixed(2);
+      l.value = (Number(price) * 0.95).toFixed(2);
+    }
+    function tmRender(d) {
+      var o = tmEl('tmOut');
+      if (!o) return;
+      if (!d || d.ok === false) {
+        o.innerHTML = '<div class="panel panel-pad"><div class="err"><b>' + esc((d && d.error) || '타임머신 계산을 불러오지 못했습니다.') +
+          '</b><div class="sm" style="margin-top:6px">잠시 후 다시 시도해 주세요. · 투자 권유 아님(점검용)</div></div></div>';
+        return;
+      }
+      var sim = d.sim || {}, v = d.verdict || {}, bt = d.backtest || {}, vol = d.vol_60d || {};
+      var vc = tmCol(v.color);
+      var maxBin = 1;
+      (sim.histogram || []).forEach(function (h) { maxBin = Math.max(maxBin, h.target || 0, h.lower || 0); });
+      var histHtml = (sim.histogram || []).map(function (h) {
+        var th = Math.max(2, Math.round((h.target || 0) / maxBin * 100));
+        var lh = Math.max(2, Math.round((h.lower || 0) / maxBin * 100));
+        var lab = String(h.label || '').split('–')[0].replace(/[^0-9]/g, '');
+        return '<div class="tm-hcol" title="' + esc(h.label) + ' · 상단 ' + h.target + ' · 하단 ' + h.lower + '">' +
+          '<div class="tm-hb"><i class="r" style="height:' + th + '%"></i></div>' +
+          '<div class="tm-hb"><i class="b" style="height:' + lh + '%"></i></div>' +
+          '<span>' + esc(lab) + '</span></div>';
+      }).join('');
+      var dt = sim.days_to_target || {}, dl = sim.days_to_lower || {};
+      var stepsHtml = (d.steps || []).map(function (st) {
+        return '<div class="tm-step"><span class="tm-no">' + esc(st.no) + '</span>' +
+          '<span class="tm-nm">' + esc(st.name) + '</span>' + tmChip(st.state, st.color_label) +
+          '<span class="tm-val">' + esc(st.value) + '</span><span class="tm-nt">' + esc(st.note) + '</span></div>';
+      }).join('');
+      o.innerHTML =
+        '<div class="tm-verdict" style="border-color:' + vc + '55">' +
+          tmChip(v.color, v.color_label) +
+          '<b style="color:' + vc + '">' + esc(v.label || '') + '</b>' +
+          '<span class="chip">점검 점수 ' + tmNum(v.score, 1) + ' / 100</span>' +
+          '<span class="chip">빨강 ' + (v.red || 0) + ' · 파랑 ' + (v.blue || 0) + ' · 중립 ' + (v.gray || 0) + '</span>' +
+          '<div class="tm-vsum">' + esc((v.summary || []).join(' · ')) + '</div>' +
+        '</div>' +
+        '<div class="tm-cards">' +
+          '<div class="tm-card"><em>상단 목표 도달 확률 (빨강)</em><b style="color:var(--up)">' + tmNum(sim.prob_target_pct, 2) + '%</b>' +
+            '<small>먼저 도달 ' + (sim.target_first || 0) + '회 / ' + (sim.n_sims || 0) + '회 · 목표 ' + esc(tmEl('tmTarget').value || d.target) + '</small></div>' +
+          '<div class="tm-card"><em>하단 기준 도달 확률 (파랑)</em><b style="color:var(--down)">' + tmNum(sim.prob_lower_pct, 2) + '%</b>' +
+            '<small>먼저 도달 ' + (sim.lower_first || 0) + '회 / ' + (sim.n_sims || 0) + '회 · 기준 ' + esc(tmEl('tmLower').value || d.lower) + '</small></div>' +
+          '<div class="tm-card"><em>기간 내 미도달</em><b>' + tmNum(sim.prob_neither_pct, 2) + '%</b>' +
+            '<small>' + (sim.horizon_days || 0) + '거래일 안 · 한쪽이라도 닿을 확률 ' + tmNum(sim.prob_any_boundary_pct, 2) + '%</small></div>' +
+          '<div class="tm-card"><em>예상 소요 일수 (중앙값)</em><b>상단 ' + tmNum(dt.median, 0) + '일 · 하단 ' + tmNum(dl.median, 0) + '일</b>' +
+            '<small>평균 상단 ' + tmNum(dt.mean, 1) + '일 / 하단 ' + tmNum(dl.mean, 1) + '일 · 손익비 ' + tmNum(d.risk_reward, 2) + '</small></div>' +
+        '</div>' +
+        '<div class="tm-grid">' +
+          '<div class="tm-box"><div class="tm-h">📊 소요 일수 분포 — 상단 빨강 · 하단 파랑 (구간별 도달 횟수)</div>' +
+            '<div class="tm-hist">' + histHtml + '</div>' +
+            '<div class="xs dim">상단 p10 ' + tmNum(dt.p10, 0) + '일 · p90 ' + tmNum(dt.p90, 0) + '일 / 하단 p10 ' + tmNum(dl.p10, 0) + '일 · p90 ' + tmNum(dl.p90, 0) + '일 · 최대 ' + (sim.horizon_days || 0) + '거래일</div></div>' +
+          '<div class="tm-box"><div class="tm-h">🧪 60일 실제 일봉 변동성 · 역사적 백테스트</div>' +
+            '<div class="tm-kv"><span>일 변동성 (60일)</span><b>' + tmNum(vol.sigma_daily_pct, 2) + '%</b></div>' +
+            '<div class="tm-kv"><span>연환산 변동성</span><b>' + tmNum(vol.sigma_annual_pct, 1) + '%</b></div>' +
+            '<div class="tm-kv"><span>60일 평균 일수익률</span><b>' + tmNum(vol.mu_used_daily_pct, 3) + '%</b></div>' +
+            '<div class="tm-kv"><span>과거 60일 백테스트 (상단 먼저)</span><b>' + tmNum(bt.target_first_pct, 1) + '%</b></div>' +
+            '<div class="tm-kv"><span>과거 60일 백테스트 (하단 먼저)</span><b>' + tmNum(bt.lower_first_pct, 1) + '%</b></div>' +
+            '<div class="tm-kv"><span>백테스트 표본 · 기간</span><b>' + (bt.n || 0) + '개 · ' + (bt.horizon_days || 0) + '거래일</b></div>' +
+            '<div class="tm-kv"><span>기준가 / 상단 / 하단</span><b>' + esc(d.base) + ' / ' + esc(d.target) + ' / ' + esc(d.lower) + '</b></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tm-h" style="margin-top:10px">🧭 11단계 점검 요약 — 추세 · 거래량 · 뉴스 · 변동성 · 손익비 · 타임머신 확률</div>' +
+        '<div class="tm-steps">' + stepsHtml + '</div>' +
+        '<div class="tm-legal">' + esc(d.legal || '투자 권유 아님(점검용)') + ' · 빨강 = 상단 목표 우세 · 파랑 = 하단 기준 주의 · 중립 = 방향성 약함 · ' +
+          (d.word_audit && d.word_audit.ok ? '금지 단어 0건 검사 통과' : '문구 검사 확인 필요') + ' · 계산 ' + (d.elapsed_ms || 0) + 'ms</div>';
+    }
+    function tmRun(auto) {
+      if (!hasAdmin()) return;
+      var sym = D.sym || (D.data && D.data.symbol) || '';
+      if (!sym) { if (!auto) toast('먼저 종목을 교차 분석해 주세요.'); return; }
+      if (TM.busy) return;
+      TM.busy = true;
+      var out = tmEl('tmOut');
+      if (out) out.innerHTML = '<div class="panel panel-pad muted sm">⏳ 60일 일봉 변동성으로 몬테카를로 10,000회 시뮬레이션 계산 중…</div>';
+      var btn = tmEl('tmRun');
+      if (btn) { btn.disabled = true; btn.textContent = '계산 중…'; }
+      var body = { symbol: sym, horizon: Number((tmEl('tmHorizon') || {}).value) || 60, sims: 10000 };
+      var bv = Number((tmEl('tmBase') || {}).value), tv = Number((tmEl('tmTarget') || {}).value), lv = Number((tmEl('tmLower') || {}).value);
+      if (bv > 0) body.base = bv;
+      if (tv > 0) body.target = tv;
+      if (lv > 0) body.lower = lv;
+      token().then(function (t) {
+        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
+        return post('api/desk/timemachine', body);
+      }).then(function (d) {
+        TM.busy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '⏳ 타임머신 10,000회'; }
+        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 필요합니다.'); }
+        TM.data = d;
+        tmRender(d);
+      }).catch(function (e) {
+        TM.busy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '⏳ 타임머신 10,000회'; }
+        tmRender({ ok: false, error: (e && e.message) || '네트워크 오류가 발생했습니다.' });
+      });
+    }
+
     function render(d) {
       if (D.timer) { clearInterval(D.timer); D.timer = 0; }
       var box = $('#deskBody');
@@ -3244,6 +3356,8 @@
       html += legalLine();
       html += '<div class="disclaimer">' + esc(d.disclaimer || DISCLAIMER) + '</div>';
       box.innerHTML = html;
+      tmPrefill(d.price);
+      tmRun(true);
     }
 
     function fail(msg) {
@@ -3301,6 +3415,8 @@
       if (go) go.addEventListener('click', submit);
       if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
       if (rf) rf.addEventListener('click', function () { load(D.sym || (S.report && S.report.symbol)); });
+      var tr = tmEl('tmRun');
+      if (tr) tr.addEventListener('click', function () { tmRun(false); });
     }
 
     return {
