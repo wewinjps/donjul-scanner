@@ -6845,6 +6845,10 @@ function sha256(ascii) {
     function openConsole() {
       if (!sessionOk()) { showGate("다시 인증하세요."); return; }
       sessionTouch();
+      /* 관리자 잠금 해제 직후 좌측 메뉴에 '8대 에이전트 교차 분석실' 이 바로 보이게 한다 (2026-12-22) */
+      try {
+        if (typeof DESK !== "undefined" && DESK && DESK.reveal && !DESK.isRevealed()) DESK.reveal();
+      } catch (e) {}
       if (view && view.parentNode) {
         view.classList.add("on");
         /* 분석실로 나가며 숨긴 호스트를 다시 켜야 로고 5회 탭으로 되돌아올 수 있다 */
