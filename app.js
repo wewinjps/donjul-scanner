@@ -3482,7 +3482,12 @@
           PT.loaded = true;
           var cur = ptEl('ptSymbol');
           if (cur && !cur.value) cur.value = D.sym || (D.data && D.data.symbol) || (S.report && S.report.symbol) || '';
-          ptRender(d);
+          if (d.lastCycle) {
+            ptAutoRender({ ok: true, lastCycle: d.lastCycle, portfolio: d.portfolio, positions: d.positions,
+              records: d.records, recentRounds: d.recentRounds, legal: d.legal, word_audit: d.word_audit });
+          } else {
+            ptRender(d);
+          }
         }
       }).catch(function () {});
     }
@@ -3526,6 +3531,175 @@
       }).catch(function (e) {
         done();
         ptRender({ ok: false, error: (e && e.message) || '초기화에 실패했습니다.' });
+      });
+    }
+
+    /* ── ⚡ 원클릭 자동 스캔 + 자동 정리 (2026-12-22) ──
+       버튼 한 번으로 시장 전체 스캔 → 7역할·타임머신 10,000회 검증 → 가상 진입 → 자동 가상 정리.
+       실주문 0건 · 계좌 연동 0건 · 모든 표시는 가상 원장 기록이다. */
+    function ptPx(v, market) {
+      if (v == null || isNaN(Number(v))) return '–';
+      var n = Number(v);
+      if (market === 'US') return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return Math.round(n).toLocaleString('ko-KR') + '원';
+    }
+    function ptKindBadge(k) {
+      if (k === '당일 급등') return '<span class="pt-kind surge">🔥 당일 급등</span>';
+      if (k === '우상향 추세') return '<span class="pt-kind trend">📈 우상향 추세</span>';
+      return '<span class="pt-kind">' + esc(k || '후보') + '</span>';
+    }
+    function ptGuideHtml(g, market) {
+      if (!g) return '';
+      var pz = g.pullbackZone || {};
+      return '<div class="pt-guide">' +
+        '<div class="pt-g pull"><em>눌림 지지 구간 (가상 진입 참고)</em><b>' + ptPx(pz.low, market) + ' ~ ' + ptPx(pz.high, market) + '</b></div>' +
+        '<div class="pt-g break"><em>돌파 관찰선</em><b>' + ptPx(g.breakoutPrice, market) + '</b></div>' +
+        '<div class="pt-g target"><em>상단 목표선</em><b>' + ptPx(g.targetPrice, market) + '</b></div>' +
+        '<div class="pt-g stop"><em>하단 기준선</em><b>' + ptPx(g.stopPrice, market) + '</b></div>' +
+        '<div class="pt-g rr"><em>위험 대비 목표 비율</em><b>' + esc(g.rrRatio || '–') + '</b></div>' +
+      '</div>' +
+      (g.timingNote ? '<div class="pt-cand-note">⏱ ' + esc(g.timingNote) + '</div>' : '') +
+      (g.supportBasis ? '<div class="pt-cand-meta"><span>지지 근거: ' + esc(g.supportBasis) + '</span></div>' : '');
+    }
+    function ptCandidateCard(c) {
+      var mk = c.market === 'US' ? 'US' : 'KR';
+      var chg = Number(c.changePct || 0);
+      var cc = chg > 0 ? 'var(--up)' : chg < 0 ? 'var(--down)' : 'var(--watch)';
+      var vc = ptCol(c.verdict);
+      var tm = c.timemachine || {};
+      var pt = Number(tm.probTargetPct || 0), pl = Number(tm.probLowerPct || 0);
+      var tot = pt + pl;
+      var wUp = tot > 0 ? (pt / tot * 100) : 50;
+      var roles = (c.roles || []).map(function (r) {
+        return esc(r.id) + ' ' + (r.state === 'red' ? '빨강' : r.state === 'blue' ? '파랑' : '중립');
+      }).join(' · ');
+      return '<article class="pt-cand' + (c.entered ? ' entered' : '') + '">' +
+        '<div class="pt-cand-top">' + ptKindBadge(c.kind) +
+          '<span class="pt-cand-name">' + esc(c.name || '') + '</span>' +
+          '<span class="pt-cand-sub">' + esc(c.symbol || '') + ' · ' + (mk === 'US' ? '미국' : '한국') + '</span>' +
+          '<span class="pt-cand-chg" style="color:' + cc + '">' + ptPct(chg, 2) + '</span>' +
+          '<span class="pt-cand-price">' + ptPx(c.price, mk) + '</span>' +
+        '</div>' +
+        '<div class="pt-cand-meta">' +
+          '<span class="tm-chip" style="color:' + vc + ';border-color:' + vc + '55">7역할 ' + esc(c.colorLabel || '중립') + ' · ' + ptNum(c.consensusScore, 1) + '</span>' +
+          '<span>빨강 ' + ((c.votes || {}).red || 0) + ' · 파랑 ' + ((c.votes || {}).blue || 0) + ' · 중립 ' + ((c.votes || {}).gray || 0) + '</span>' +
+          (c.scanScore != null ? '<span>스캔 점수 ' + ptNum(c.scanScore, 1) + '</span>' : '') +
+          (c.eligible ? '<span style="color:var(--amber);font-weight:800">가상 진입 조건 충족</span>' : '') +
+        '</div>' +
+        '<div class="pt-tm-bar"><i class="up" style="width:' + wUp.toFixed(1) + '%"></i><i class="down" style="width:' + (100 - wUp).toFixed(1) + '%"></i></div>' +
+        '<div class="pt-tm-leg"><span>타임머신 상단 도달 <b style="color:var(--up)">' + ptNum(tm.probTargetPct, 2) + '%</b></span>' +
+          '<span>하단 기준 도달 <b style="color:var(--down)">' + ptNum(tm.probLowerPct, 2) + '%</b></span></div>' +
+        ptGuideHtml(c.entryGuide, mk) +
+        '<div class="pt-cand-meta">' + roles + '</div>' +
+        '<div class="pt-cand-act ' + (c.entered ? 'ok' : 'no') + '">' + (c.entered ? '✅ ' : '⏸ ') + esc(c.actionLabel || '') + (c.reason ? ' — ' + esc(c.reason) : '') + '</div>' +
+      '</article>';
+    }
+    function ptAutoRender(d) {
+      var o = ptEl('ptOut');
+      if (!o) return;
+      if (!d || d.ok === false) {
+        o.innerHTML = '<div class="panel panel-pad"><div class="err"><b>' + esc((d && d.error) || '자동 스캔 결과를 불러오지 못했습니다.') + '</b>' +
+          '<div class="sm" style="margin-top:6px">잠시 후 다시 시도해 주세요. · 점검용(투자 권유 아님)</div></div></div>';
+        return;
+      }
+      PT.data = d;
+      var lc = d.lastCycle || {};
+      var cyc = d.cycle || lc;
+      var cands = d.candidates || lc.candidates || [];
+      var surges = d.surge_candidates || lc.surge_candidates || [];
+      var trends = d.trend_candidates || lc.trend_candidates || [];
+      var closed = d.autoClosed || cyc.autoClosed || [];
+      var opened = d.autoOpened || cyc.autoOpened || [];
+      var pf = d.portfolio || {};
+      var positions = d.positions || [];
+      var records = d.records || [];
+      var kc = cyc.countsByKind || {};
+      var pr = cyc.params || {};
+      var mkTx = function (m) { return m === 'KR' ? '한국장' : (m === 'US' ? '미국장' : '전체(KR+US)'); };
+
+      var html = '<div class="pt-cycle-cards">' +
+        '<div class="tm-card"><em>① 이번 스캔 종목 수</em><b>' + ptNum(cyc.scanCount, 0) + '</b><small>' + esc(mkTx(cyc.market || 'ALL')) + ' 후보 풀 · 선별 후보 ' + cands.length + '종목</small></div>' +
+        '<div class="tm-card"><em>선별 후보</em><b>' + cands.length + '종목</b><small>🔥 당일 급등 ' + (kc['당일 급등'] != null ? kc['당일 급등'] : surges.length) + ' · 📈 우상향 추세 ' + (kc['우상향 추세'] != null ? kc['우상향 추세'] : trends.length) + '</small></div>' +
+        '<div class="tm-card"><em>자동 가상 진입</em><b>' + (cyc.autoOpenedCount != null ? cyc.autoOpenedCount : opened.length) + '건</b><small>' + ptWon(cyc.enteredKrw || 0) + ' · 보유 ' + positions.length + ' / ' + (pf.maxPositions || 5) + '종목</small></div>' +
+        '<div class="tm-card"><em>자동 가상 정리</em><b>' + (cyc.autoClosedCount != null ? cyc.autoClosedCount : closed.length) + '건</b><small>상단 목표 도달 · 하단 기준 도달 · 고점 대비 추적 정리</small></div>' +
+      '</div>' +
+      '<div class="xs dim" style="margin-bottom:6px">기준 ' + esc(cyc.at || d.asOf || '–') + ' · 점검 포지션 ' + (cyc.checkedPositions != null ? cyc.checkedPositions : 0) + '개 · 평가 후보 ' + (cyc.evaluatedCount != null ? cyc.evaluatedCount : cands.length) + '종목 · 기준 상단 목표 +' + ptNum(pr.topPct, 1) + '% / 하단 기준 ' + ptNum(pr.stopPct, 1) + '% / 추적 정리 ' + ptNum(pr.trailPct, 1) + '% · 후보 수 ' + (pr.maxPick || 6) + '</div>' +
+      ptPortfolioCards(pf) +
+      '<div class="sec-head" style="margin-top:8px"><span class="sec-idx">②</span><span class="sec-title">보유 가상 포지션 (' + positions.length + ' / ' + (pf.maxPositions || 5) + ')</span><span class="sec-note">가상 · 실주문 아님</span></div>';
+      if (!positions.length) {
+        html += '<div class="panel panel-pad muted sm">현재 보유 중인 가상 포지션이 없습니다. 위 ⚡ 버튼으로 자동 스캔을 실행하면 조건을 통과한 종목이 가상 진입됩니다.</div>';
+      } else {
+        html += '<div class="pt-pos-wrap"><table class="pt-pos-table"><thead><tr><th>종목 · 유형</th><th>진입가</th><th>현재가</th><th>가상 수익률</th><th>상단 목표선</th><th>하단 기준선</th></tr></thead><tbody>' +
+          positions.map(function (p) {
+            var mk = p.market === 'US' ? 'US' : 'KR';
+            var up = Number(p.unrealPct || 0);
+            var cc = up > 0 ? 'var(--up)' : up < 0 ? 'var(--down)' : 'var(--watch)';
+            var g = p.entryGuide || {};
+            var tgt = p.targetPx != null ? ptPx(p.targetPx, mk) : ptPx(p.takePxKrw, 'KR');
+            var stp = p.stopPx != null ? ptPx(p.stopPx, mk) : ptPx(p.stopPxKrw, 'KR');
+            return '<tr>' +
+              '<td>' + ptKindBadge(p.kind) + ' <b>' + esc(p.name || '') + '</b> <span class="xs dim">' + esc(p.symbol || '') + ' · ' + esc(p.qty) + '주</span></td>' +
+              '<td class="num">' + ptPx(p.entryPx, mk) + '</td>' +
+              '<td class="num">' + ptPx(p.lastPx, mk) + '</td>' +
+              '<td class="num" style="color:' + cc + '">' + ptPct(up, 2) + '</td>' +
+              '<td class="num" style="color:var(--up)">' + tgt + '</td>' +
+              '<td class="num" style="color:var(--down)">' + stp + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      html += '<div class="sec-head" style="margin-top:10px"><span class="sec-idx">③</span><span class="sec-title">최근 자동 정리(가상 청산) 기록</span><span class="sec-note">상단 목표 · 하단 기준 · 고점 대비 추적</span></div>';
+      var cl = closed.length ? closed : records.slice(0, 6);
+      html += cl.length ? ptRecordsHtml(cl)
+        : '<div class="panel panel-pad muted sm">아직 자동 정리 기록이 없습니다. 보유 가상 포지션이 상단 목표(+)·하단 기준(-)·고점 대비 추적(%)에 도달하면 다음 실행에서 자동 가상 정리됩니다.</div>';
+      html += '<div class="sec-head" style="margin-top:12px"><span class="sec-idx">🔥</span><span class="sec-title">금일 급등 가능 &amp; 우상향 후보 · 가격 구간(가상 진입 참고)</span><span class="sec-note">' + cands.length + '종목</span></div>';
+      var ordered = surges.concat(trends);
+      if (!ordered.length) ordered = cands;
+      html += ordered.length
+        ? '<div class="pt-cand-grid">' + ordered.map(ptCandidateCard).join('') + '</div>'
+        : '<div class="panel panel-pad muted sm">이번 스캔에서 조건에 맞는 후보를 찾지 못했습니다. 시장 상황에 따라 다시 실행해 주세요.</div>';
+      html += '<div class="tm-legal">' + esc(d.legal || '점검용 · 투자 권유 아님 · 가상 모의 기록(실거래 0건 · 계좌 연동 없음)') +
+        ' · 실주문 0건 · 계좌 연동 0건 · 출금 권한 없음 · ' +
+        (d.word_audit && d.word_audit.ok ? '금지 단어 0건 검사 통과' : '문구 검사 확인 필요') +
+        (d.elapsedMs ? ' · 계산 ' + d.elapsedMs + 'ms' : '') + '</div>';
+      o.innerHTML = html;
+    }
+    function ptAutoRun() {
+      if (!hasAdmin() || PT.busy) return;
+      var btn = ptEl('ptAutoRun'), out = ptEl('ptOut');
+      var market = (ptEl('ptMarket') && ptEl('ptMarket').value) || 'ALL';
+      var top = parseFloat((ptEl('ptTopPct') && ptEl('ptTopPct').value) || '5');
+      var stop = parseFloat((ptEl('ptStopPct') && ptEl('ptStopPct').value) || '-5');
+      var trail = parseFloat((ptEl('ptTrailPct') && ptEl('ptTrailPct').value) || '3');
+      var pick = parseInt((ptEl('ptMaxPick') && ptEl('ptMaxPick').value) || '6', 10);
+      if (!(top > 0)) top = 5;
+      if (!(stop < 0)) stop = -Math.abs(stop || 5);
+      if (!(trail > 0)) trail = 3;
+      if (!(pick >= 1)) pick = 6;
+      PT.busy = true;
+      if (btn) { btn.disabled = true; btn.textContent = '⚡ 시장 전체 스캔 중…'; }
+      if (out) out.innerHTML = '<div class="panel panel-pad muted sm">⚡ 시장 전체를 스캔하고 있습니다 — 한국·미국 후보 수집 → 7역할·타임머신 10,000회 검증 → 가상 진입·자동 정리… (수십 초 걸릴 수 있습니다)</div>';
+      function done() { PT.busy = false; if (btn) { btn.disabled = false; btn.textContent = '⚡ 전체 시장 자동 스캔 + 자동 정리 실행'; } }
+      function call(tok) {
+        var ctl = new AbortController();
+        var timer = setTimeout(function () { ctl.abort(); }, 115000);
+        var h = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cache-Control': 'no-store' };
+        if (tok) h['X-Desk-Token'] = tok;
+        var body = { market: market, max_pick: pick, top_pct: top, stop_pct: stop, trail_pct: trail };
+        return fetch(withDev('api/desk/paper-trade/auto-cycle'), { method: 'POST', headers: h, body: JSON.stringify(body), signal: ctl.signal })
+          .then(function (r) { return r.json(); })
+          .finally(function () { clearTimeout(timer); });
+      }
+      token().then(function (t) {
+        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
+        return call(t);
+      }).then(function (d) {
+        done();
+        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.'); }
+        if (d && d.ok) { PT.loaded = true; ptAutoRender(d); }
+        else ptAutoRender({ ok: false, error: (d && d.error) || '자동 스캔 결과를 불러오지 못했습니다.' });
+      }).catch(function (e) {
+        done();
+        ptAutoRender({ ok: false, error: (e && e.message) || '네트워크 오류가 발생했습니다.' });
       });
     }
 
@@ -3619,7 +3793,8 @@
       if (rf) rf.addEventListener('click', function () { load(D.sym || (S.report && S.report.symbol)); });
       var tr = tmEl('tmRun');
       if (tr) tr.addEventListener('click', function () { tmRun(false); });
-      var pr = ptEl('ptRun'), px = ptEl('ptReset'), pin = ptEl('ptSymbol');
+      var pr = ptEl('ptRun'), px = ptEl('ptReset'), pin = ptEl('ptSymbol'), pa = ptEl('ptAutoRun');
+      if (pa) pa.addEventListener('click', function () { ptAutoRun(); });
       if (pr) pr.addEventListener('click', function () { ptRun(); });
       if (px) px.addEventListener('click', function () { ptReset(); });
       if (pin) pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ptRun(); } });

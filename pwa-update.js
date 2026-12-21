@@ -30,7 +30,7 @@
   if (window.__pwaUpdateLoaded) return;
   window.__pwaUpdateLoaded = true;
 
-  var V = "20261216p";
+  var V = "20261222c";
 
   /* ── 이 스크립트가 놓인 위치를 기준으로 앱 뿌리(root)를 잡는다 ── */
   var el = document.currentScript;

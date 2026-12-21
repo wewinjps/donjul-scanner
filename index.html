@@ -36,13 +36,13 @@
   } catch (e) {}
 })();
 </script>
-<script src="js/admin-hdr.js?v=20261218a"></script>
+<script src="js/admin-hdr.js?v=20261222a"></script>
 <script src="captain-sdk.js?v=20261217g" data-app="donjul-scanner" defer></script>
 <script src="config.js?v=3.9.8"></script>
 <script src="invite-gate.js?v=3.9.12"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.9.10">
+<link rel="stylesheet" href="styles.css?v=3.9.11">
 <link rel="stylesheet" href="standalone.css?v=3.9.8">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
@@ -454,21 +454,46 @@
         <div id="tmOut" class="tm-out"><div class="xs dim">종목을 교차 분석하면 자동으로 타임머신 10,000회가 실행됩니다. 기준가·상단 목표·하단 기준을 바꿔 다시 돌릴 수 있습니다. · 투자 권유 아님(점검용)</div></div>
       </div>
 
-      <!-- ═══ 4-D. 🤖 7역할 AI 모의 트레이딩 팀 (가상 0원 리스크 · 실거래 아님) — 관리자 전용 · 일반 화면 비노출 ═══ -->
+      <!-- ═══ 4-D. ⚡ 원클릭 자동 스캔·자동 정리 + 🤖 7역할 모의 트레이딩 팀 (가상 0원 리스크 · 실거래 아님) — 관리자 전용 · 일반 화면 비노출 ═══ -->
       <div class="tm-wrap pt-wrap" id="ptPanel">
         <div class="dk-top" style="margin-bottom:8px">
           <div class="row wrap" style="gap:6px">
-            <span class="chip amber">🤖 7역할 모의 트레이딩 팀 (가상 0원 리스크 · 실거래 아님)</span>
-            <span class="xs dim">가상 1,000만 원 · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·청산은 모두 가상 · 점검용(투자 권유 아님)</span>
+            <span class="chip amber">⚡ 원클릭 자동 스캔·자동 정리 + 🤖 7역할 모의 트레이딩 팀</span>
+            <span class="xs dim">가상 1,000만 원 · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님)</span>
             <span class="dk-k desk-tag" style="margin-left:auto">ADMIN ONLY</span>
           </div>
-          <div class="tm-form pt-form">
-            <label class="tm-f"><span>모의 종목 (코드 · 미국 티커)</span><input class="input" id="ptSymbol" type="search" placeholder="예: 005930 · NVDA" autocomplete="off" enterkeyhint="search" aria-label="모의 트레이딩 종목"></label>
-            <button class="btn sm gold" id="ptRun" type="button">🤖 모의 라운드 실행</button>
-            <button class="btn ghost sm" id="ptReset" type="button">가상 원장 초기화</button>
+          <div class="pt-auto-box">
+            <div class="pt-auto-head">
+              <span class="pt-auto-ico">⚡</span>
+              <div class="pt-auto-tx">
+                <b>버튼 한 번으로 전체 시장 자동 스캔 + 자동 정리</b>
+                <small>한국·미국 시장 전체에서 <b>우상향 추세</b>·<b>당일 급등</b> 후보를 찾아 7역할·타임머신 10,000회로 교차 검증 → 가격 구간(눌림 지지·돌파 관찰선·상단 목표선·하단 기준선) 산출 → 가상 진입 → 상단 목표·하단 기준·고점 대비 추적 도달 시 자동 가상 정리</small>
+              </div>
+            </div>
+            <div class="pt-auto-form">
+              <label class="tm-f pt-f-market"><span>시장 선택</span>
+                <select class="input" id="ptMarket" aria-label="자동 스캔 시장">
+                  <option value="ALL" selected>전체 (🇰🇷 한국장 + 🇺🇸 미국장)</option>
+                  <option value="KR">🇰🇷 한국장</option>
+                  <option value="US">🇺🇸 미국장</option>
+                </select></label>
+              <label class="tm-f tm-f-sm"><span>상단 목표 %</span><input class="input" id="ptTopPct" type="number" step="0.5" min="1" max="30" value="5" inputmode="decimal"></label>
+              <label class="tm-f tm-f-sm"><span>하단 기준 %</span><input class="input" id="ptStopPct" type="number" step="0.5" min="-30" max="-1" value="-5" inputmode="decimal"></label>
+              <label class="tm-f tm-f-sm"><span>추적 정리 %</span><input class="input" id="ptTrailPct" type="number" step="0.5" min="0.5" max="20" value="3" inputmode="decimal"></label>
+              <label class="tm-f tm-f-sm"><span>후보 수</span><input class="input" id="ptMaxPick" type="number" step="1" min="1" max="10" value="6" inputmode="numeric"></label>
+              <button class="btn gold pt-auto-btn" id="ptAutoRun" type="button">⚡ 전체 시장 자동 스캔 + 자동 정리 실행</button>
+            </div>
           </div>
+          <details class="pt-manual">
+            <summary>보조 · 종목 하나만 직접 입력해 7역할 모의 라운드 실행</summary>
+            <div class="tm-form pt-form">
+              <label class="tm-f"><span>모의 종목 (코드 · 미국 티커)</span><input class="input" id="ptSymbol" type="search" placeholder="예: 005930 · NVDA" autocomplete="off" enterkeyhint="search" aria-label="모의 트레이딩 종목"></label>
+              <button class="btn sm gold" id="ptRun" type="button">🤖 모의 라운드 실행</button>
+              <button class="btn ghost sm" id="ptReset" type="button">가상 원장 초기화</button>
+            </div>
+          </details>
         </div>
-        <div id="ptOut" class="pt-out"><div class="xs dim">7역할(시장·차트·수급·타임머신 10,000회·리스크·모의 집행·성과 감사)이 이 종목으로 가상 라운드를 돌립니다. 가상 1,000만 원 원장만 갱신하며 실거래 주문은 0건입니다. · 점검용(투자 권유 아님)</div></div>
+        <div id="ptOut" class="pt-out"><div class="xs dim">⚡ 위 버튼을 누르면 시장 전체 자동 스캔 + 자동 정리가 시작됩니다. 7역할(시장·차트·수급·타임머신 10,000회·리스크·모의 집행·성과 감사)이 가상 1,000만 원 원장만 갱신하며 실거래 주문은 0건입니다. · 점검용(투자 권유 아님)</div></div>
       </div>
     </section>
 
@@ -823,11 +848,11 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.9.14"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.9.15"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.9"></scr' + 'ipt>');
 })();
 </script>
-<script src="pwa-update.js?v=20261216i" data-pwa="update" defer></script>
+<script src="pwa-update.js?v=20261222c" data-pwa="update" defer></script>
 <script src="js/admin-entry.js?v=20261218a"></script>
 </body>
 </html>
