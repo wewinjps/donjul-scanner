@@ -42,7 +42,7 @@
 <script src="invite-gate.js?v=3.9.12"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.9.9">
+<link rel="stylesheet" href="styles.css?v=3.9.10">
 <link rel="stylesheet" href="standalone.css?v=3.9.8">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
@@ -453,6 +453,23 @@
         </div>
         <div id="tmOut" class="tm-out"><div class="xs dim">종목을 교차 분석하면 자동으로 타임머신 10,000회가 실행됩니다. 기준가·상단 목표·하단 기준을 바꿔 다시 돌릴 수 있습니다. · 투자 권유 아님(점검용)</div></div>
       </div>
+
+      <!-- ═══ 4-D. 🤖 7역할 AI 모의 트레이딩 팀 (가상 0원 리스크 · 실거래 아님) — 관리자 전용 · 일반 화면 비노출 ═══ -->
+      <div class="tm-wrap pt-wrap" id="ptPanel">
+        <div class="dk-top" style="margin-bottom:8px">
+          <div class="row wrap" style="gap:6px">
+            <span class="chip amber">🤖 7역할 모의 트레이딩 팀 (가상 0원 리스크 · 실거래 아님)</span>
+            <span class="xs dim">가상 1,000만 원 · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·청산은 모두 가상 · 점검용(투자 권유 아님)</span>
+            <span class="dk-k desk-tag" style="margin-left:auto">ADMIN ONLY</span>
+          </div>
+          <div class="tm-form pt-form">
+            <label class="tm-f"><span>모의 종목 (코드 · 미국 티커)</span><input class="input" id="ptSymbol" type="search" placeholder="예: 005930 · NVDA" autocomplete="off" enterkeyhint="search" aria-label="모의 트레이딩 종목"></label>
+            <button class="btn sm gold" id="ptRun" type="button">🤖 모의 라운드 실행</button>
+            <button class="btn ghost sm" id="ptReset" type="button">가상 원장 초기화</button>
+          </div>
+        </div>
+        <div id="ptOut" class="pt-out"><div class="xs dim">7역할(시장·차트·수급·타임머신 10,000회·리스크·모의 집행·성과 감사)이 이 종목으로 가상 라운드를 돌립니다. 가상 1,000만 원 원장만 갱신하며 실거래 주문은 0건입니다. · 점검용(투자 권유 아님)</div></div>
+      </div>
     </section>
 
     <!-- ═══ 5. HELP · 캡틴 AI 고객센터 (내 종목 진단 · 도우미) ═══ -->
@@ -806,7 +823,7 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.9.13"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.9.14"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.9"></scr' + 'ipt>');
 })();
 </script>

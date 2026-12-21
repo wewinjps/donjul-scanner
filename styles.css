@@ -1816,3 +1816,19 @@ body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
 .tm-val { font-family: var(--f-n); font-weight: 800; color: var(--tx); overflow-wrap: anywhere; }
 .tm-nt { color: var(--tx-2); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
 .tm-legal { margin-top: 9px; font-size: 10.5px; color: var(--dim); line-height: 1.5; word-break: keep-all; }
+
+
+/* ═══ 🤖 7역할 AI 모의 트레이딩 팀 (관리자 전용 · 가상 1,000만 원 · 실거래 아님 · 2026-12-22) ═══ */
+.pt-wrap { margin-top: 12px; border-color: rgba(255,196,84,.28); }
+.pt-out { margin-top: 2px; }
+.pt-cards { margin-top: 8px; }
+.pt-grid { margin-top: 6px; }
+.pt-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.pt-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: rgba(255,255,255,.02); font-size: 11.5px; }
+.pt-r-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.pt-r-main b { color: var(--tx); font-size: 12.5px; }
+.pt-r-sub { color: var(--tx-2); margin-top: 3px; line-height: 1.5; word-break: keep-all; }
+.pt-round { display: grid; grid-template-columns: 34px minmax(90px, 1fr) minmax(120px, 1.2fr) 1.5fr; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: rgba(255,255,255,.02); font-size: 11.5px; }
+@media (max-width: 640px) { .pt-round { grid-template-columns: 34px 1fr; } .pt-round .pt-r-act, .pt-round .xs { grid-column: 2 / 3; } }
+.pt-r-sym { font-weight: 800; color: var(--tx); word-break: keep-all; }
+.pt-r-act { color: var(--tx-2); line-height: 1.4; word-break: keep-all; }

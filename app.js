@@ -3331,6 +3331,204 @@
       });
     }
 
+    /* ── 🤖 7역할 AI 모의 트레이딩 팀 (가상 1,000만 원 · 실거래 아님 · 2026-12-22 #57652·#57660) ──
+       전부 가상 원장 기록이다 — 실주문 0건 · 증권사 계좌 연동 0건 · 출금/이체 0건.
+       표시는 빨강(상승 우위) / 파랑(하락 우위) / 중립, 진입(가상 포지션 시작) / 청산(가상 포지션 종료), 점검용(투자 권유 아님)만 쓴다. */
+    var PT = { busy: false, data: null, loaded: false };
+    function ptEl(id) { return document.getElementById(id); }
+    function ptNum(v, d) { return (v == null || isNaN(Number(v))) ? '–' : numTx(Number(v), d == null ? 1 : d); }
+    function ptWon(v) { return (v == null || isNaN(Number(v))) ? '–' : (Math.round(Number(v)).toLocaleString('ko-KR') + '원'); }
+    function ptPct(v, d) {
+      if (v == null || isNaN(Number(v))) return '–';
+      var n = Number(v);
+      return (n > 0 ? '+' : '') + n.toFixed(d == null ? 2 : d) + '%';
+    }
+    function ptCol(s) { return s === 'red' ? 'var(--up)' : s === 'blue' ? 'var(--down)' : 'var(--watch)'; }
+    function ptChip(s, label) {
+      var c = ptCol(s);
+      return '<span class="tm-chip" style="color:' + c + ';border-color:' + c + '55">' + esc(label || s) + '</span>';
+    }
+    function ptPortfolioCards(pf) {
+      pf = pf || {};
+      var ret = Number(pf.netPnlPct || 0);
+      var rc = ret > 0 ? 'var(--up)' : ret < 0 ? 'var(--down)' : 'var(--watch)';
+      var win = pf.winRatePct == null ? '–' : Number(pf.winRatePct).toFixed(1) + '%';
+      return '<div class="tm-cards pt-cards">' +
+        '<div class="tm-card"><em>가상 자산 (시작 1,000만 원)</em><b>' + ptWon(pf.equityKrw) + '</b>' +
+          '<small>가상 현금 ' + ptWon(pf.cashKrw) + ' · 투입 ' + ptWon(pf.investedKrw) + ' (' + ptNum(pf.exposurePct, 1) + '%)</small></div>' +
+        '<div class="tm-card"><em>가상 수익률</em><b style="color:' + rc + '">' + ptPct(pf.netPnlPct, 2) + '</b>' +
+          '<small>평가 손익 ' + ptWon(pf.netPnlKrw) + ' · 누적 가상 비용 ' + ptWon(pf.feesKrw) + '</small></div>' +
+        '<div class="tm-card"><em>가상 승률</em><b>' + esc(win) + '</b>' +
+          '<small>청산 ' + (pf.tradesCount || 0) + '회 · 이익 ' + (pf.wins || 0) + ' / 손실 ' + (pf.losses || 0) + ' · 손익비 ' + (pf.profitFactor == null ? '–' : pf.profitFactor) + '</small></div>' +
+        '<div class="tm-card"><em>최대 낙폭 (MDD)</em><b>' + ptNum(pf.mddPct, 2) + '%</b>' +
+          '<small>보유 가상 포지션 ' + (pf.positionsCount || 0) + ' / ' + (pf.maxPositions || 5) + ' · 라운드 ' + (pf.roundCount || 0) + '회</small></div>' +
+      '</div>';
+    }
+    function ptRolesHtml(roles) {
+      return '<div class="dk-grid pt-grid">' + (roles || []).map(function (a) {
+        var c = ptCol(a.state);
+        return '<article class="dk-ag" style="--c:' + c + '">' +
+          '<div class="dk-ag-h"><span class="dk-id">' + esc(a.id) + '</span><b>' + esc(a.ko) + '</b>' +
+            '<span class="dk-st" style="color:' + c + ';border-color:' + c + '55">' + esc(a.color_label || '중립') + '</span></div>' +
+          '<div class="dk-role">' + esc(a.role) + '</div>' +
+          (a.score != null ? '<div class="dk-ag-sc"><span class="dk-num" style="color:' + c + '">' + ptNum(a.score, 1) + '</span>' +
+            '<div class="dk-bar"><i style="width:' + Math.max(2, Math.min(100, Number(a.score) || 0)) + '%;background:' + c + '"></i></div></div>' : '') +
+          '<div class="dk-hl">' + esc(a.headline) + '</div>' +
+          '<ul class="dk-ls">' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+          ((a.metrics || []).length ? '<div class="dk-mt">' + a.metrics.map(function (m) {
+            return '<span class="dk-m">' + esc(m.k) + ' <b>' + esc(m.v) + '</b></span>';
+          }).join('') + '</div>' : '') +
+        '</article>';
+      }).join('') + '</div>';
+    }
+    function ptPositionsHtml(poss) {
+      return '<div class="pt-list">' + (poss || []).map(function (p) {
+        var up = Number(p.unrealPct || 0);
+        var c = up > 0 ? 'var(--up)' : up < 0 ? 'var(--down)' : 'var(--watch)';
+        return '<div class="pt-row">' +
+          '<div class="pt-r-main"><b>' + esc(p.name || '') + '</b> <span class="xs dim">' + esc(p.symbol || '') + ' · ' + esc(p.qty) + '주 · 진입 ' + esc(p.entryPxKrw) + '원</span></div>' +
+          '<div class="pt-r-sub">현재 ' + esc(p.lastPxKrw) + '원 · 평가 <b style="color:' + c + '">' + ptPct(p.unrealPct, 2) + '</b> (' + ptWon(p.unrealKrw) + ')</div>' +
+          '<div class="pt-r-sub">하단 방어선 ' + esc(p.stopPxKrw) + '원 · 상단 청산선 ' + esc(p.takePxKrw) + '원 · 라운드 #' + esc(p.entryRound || '–') + ' 진입</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+    function ptRecordsHtml(recs) {
+      if (!recs || !recs.length) return '<div class="panel panel-pad muted sm">아직 가상 청산 기록이 없습니다. 가상 진입 후 하단 방어선(-5%)·상단 청산선(+8%) 또는 신호 약화 시 가상 청산이 기록됩니다.</div>';
+      return '<div class="pt-list">' + recs.map(function (t) {
+        var pnl = Number(t.netPnlPct || 0);
+        var c = pnl > 0 ? 'var(--up)' : pnl < 0 ? 'var(--down)' : 'var(--watch)';
+        return '<div class="pt-row">' +
+          '<div class="pt-r-main"><b>' + esc(t.name || '') + '</b> <span class="xs dim">' + esc(t.symbol || '') + ' · ' + esc(t.qty) + '주 · ' + esc(t.result || '') + '</span>' +
+            '<b style="color:' + c + '">' + ptPct(t.netPnlPct, 2) + '</b></div>' +
+          '<div class="pt-r-sub">' + esc(t.entryPxKrw) + '원 → ' + esc(t.exitPxKrw) + '원 · ' + ptWon(t.netPnlKrw) + ' · ' + esc(t.reason || '') + '</div>' +
+          '<div class="pt-r-sub">' + esc(t.entryAt || '') + ' 진입 → ' + esc(t.exitAt || '') + ' 청산 · 라운드 #' + esc(t.entryRound || '–') + ' → #' + esc(t.exitRound || '–') + '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+    function ptRoundsHtml(rounds) {
+      if (!rounds || !rounds.length) return '';
+      return '<div class="pt-list">' + rounds.slice().reverse().map(function (r) {
+        var c = ptCol(r.verdict);
+        return '<div class="pt-round"><span class="tm-no">#' + esc(r.id) + '</span>' +
+          '<span class="pt-r-sym">' + esc(r.name || '') + ' ' + esc(r.symbol || '') + '</span>' +
+          '<span class="tm-chip" style="color:' + c + ';border-color:' + c + '55">' + esc(r.verdictLabel || r.verdict || '') + '</span>' +
+          '<span class="pt-r-act">' + esc(r.actionLabel || r.action || '') + '</span>' +
+          '<span class="xs dim">' + esc((r.at || '').slice(11, 16)) + ' · 가상 자산 ' + ptWon(r.equityKrw) + '</span></div>';
+      }).join('') + '</div>';
+    }
+    function ptRender(d) {
+      var o = ptEl('ptOut');
+      if (!o) return;
+      if (!d || d.ok === false) {
+        o.innerHTML = '<div class="panel panel-pad"><div class="err"><b>' + esc((d && d.error) || '모의 트레이딩 결과를 불러오지 못했습니다.') + '</b>' +
+          '<div class="sm" style="margin-top:6px">잠시 후 다시 시도해 주세요. · 점검용(투자 권유 아님)</div></div></div>';
+        return;
+      }
+      PT.data = d;
+      var pf = d.portfolio || {};
+      var html = ptPortfolioCards(pf);
+      if (d.round) {
+        var v = d.consensus || {}, dec = d.decision || {}, rc = ptCol(dec.color || v.verdict);
+        html = '<div class="tm-verdict" style="border-color:' + rc + '55">' +
+            ptChip(dec.color || v.verdict, (v.color_label || '중립')) +
+            '<b style="color:' + rc + '">' + esc(dec.label || '') + '</b>' +
+            '<span class="chip">' + esc(d.round.name || '') + ' · ' + esc(d.round.symbol || '') + '</span>' +
+            '<span class="chip">라운드 #' + esc(d.round.id || '') + '</span>' +
+            '<span class="chip">' + (d.round.market === 'US' ? '미국장' : '한국장') + '</span>' +
+            '<div class="tm-vsum">' + esc(dec.reason || '') + ' · ' + esc(v.label || '') + ' · 빨강 ' + ((v.votes || {}).red || 0) + ' · 파랑 ' + ((v.votes || {}).blue || 0) + ' · 중립 ' + ((v.votes || {}).gray || 0) + '</div>' +
+          '</div>' + html;
+      } else {
+        html = '<div class="xs dim" style="margin-bottom:6px">아직 실행 전인 가상 원장입니다. 위에 종목을 넣고 <b>🤖 모의 라운드 실행</b>을 누르면 7역할이 판정하고 가상 진입·청산을 기록합니다.</div>' + html;
+      }
+      var tm = d.timemachine;
+      if (tm && tm.ok) {
+        html += '<div class="tm-box" style="margin-top:8px"><div class="tm-h">⏳ 타임머신 10,000회 확률 검증 (역할 4)</div>' +
+          '<div class="tm-kv"><span>상단 목표(+5%) 먼저 도달</span><b style="color:var(--up)">' + ptNum(tm.prob_target_pct, 2) + '%</b></div>' +
+          '<div class="tm-kv"><span>하단 기준(-5%) 먼저 도달</span><b style="color:var(--down)">' + ptNum(tm.prob_lower_pct, 2) + '%</b></div>' +
+          '<div class="tm-kv"><span>미도달 · 시뮬레이션</span><b>' + ptNum(tm.prob_neither_pct, 2) + '% · ' + (tm.n_sims || 0).toLocaleString('ko-KR') + '회 · ' + (tm.horizon_days || 0) + '거래일</b></div>' +
+          '<div class="tm-kv"><span>과거 백테스트(상단 먼저 / 하단 먼저)</span><b>' + ptNum((tm.backtest || {}).target_first_pct, 1) + '% / ' + ptNum((tm.backtest || {}).lower_first_pct, 1) + '%</b></div>' +
+        '</div>';
+      }
+      html += '<div class="sec-head" style="margin-top:8px"><span class="sec-idx">7</span><span class="sec-title">역할별 판정 — 7역할 AI 모의 트레이딩 팀</span>' +
+        '<span class="sec-note">' + (d.round ? '라운드 #' + esc(d.round.id) : '대기') + '</span></div>';
+      html += ptRolesHtml(d.roles);
+      if ((d.positions || []).length) {
+        html += '<div class="tm-h" style="margin-top:10px">📌 보유 가상 포지션 (' + d.positions.length + ' / ' + (pf.maxPositions || 5) + ') — 가상 · 실주문 아님</div>' + ptPositionsHtml(d.positions);
+      }
+      html += '<div class="tm-h" style="margin-top:10px">🧾 최근 가상 청산 기록 — 가상 원장 (투자 권유 아님)</div>' + ptRecordsHtml(d.records || []);
+      if ((d.recentRounds || []).length) {
+        html += '<div class="tm-h" style="margin-top:10px">🕘 최근 모의 라운드</div>' + ptRoundsHtml(d.recentRounds);
+      }
+      html += '<div class="tm-legal">' + esc(d.legal || '점검용 · 투자 권유 아님 · 가상 모의 기록(실거래 0건 · 계좌 연동 없음)') +
+        ' · 실주문 0건 · 계좌 연동 0건 · 출금 권한 없음 · ' +
+        (d.word_audit && d.word_audit.ok ? '금지 단어 0/0 검사 통과' : '문구 검사 확인 필요') +
+        (d.elapsed_ms ? ' · 계산 ' + d.elapsed_ms + 'ms' : '') + '</div>';
+      o.innerHTML = html;
+    }
+    function ptHeaders(t) {
+      var h = { 'Accept': 'application/json', 'Cache-Control': 'no-store' };
+      if (t) h['X-Desk-Token'] = t;
+      return h;
+    }
+    function ptLoad() {
+      if (!hasAdmin() || PT.busy) return;
+      token().then(function (t) {
+        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
+        return fetch(withDev('api/desk/paper-trade'), { method: 'GET', headers: ptHeaders(t), cache: 'no-store' })
+          .then(function (r) { return r.json(); });
+      }).then(function (d) {
+        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; return; }
+        if (d && d.ok) {
+          PT.loaded = true;
+          var cur = ptEl('ptSymbol');
+          if (cur && !cur.value) cur.value = D.sym || (D.data && D.data.symbol) || (S.report && S.report.symbol) || '';
+          ptRender(d);
+        }
+      }).catch(function () {});
+    }
+    function ptRun() {
+      if (!hasAdmin() || PT.busy) return;
+      var inp = ptEl('ptSymbol');
+      var sym = String((inp && inp.value) || '').trim() || D.sym || (D.data && D.data.symbol) || (S.report && S.report.symbol) || '';
+      if (!sym) { toast('모의 트레이딩할 종목을 입력해 주세요(예: 005930 · NVDA).'); return; }
+      PT.busy = true;
+      var out = ptEl('ptOut'), btn = ptEl('ptRun');
+      if (out && !PT.data) out.innerHTML = '<div class="panel panel-pad muted sm">🤖 7역할이 교차 검증 중입니다 — 시장 · 차트 · 수급 · 타임머신 10,000회 · 리스크 한도…</div>';
+      if (btn) { btn.disabled = true; btn.textContent = '계산 중…'; }
+      function done() { PT.busy = false; if (btn) { btn.disabled = false; btn.textContent = '🤖 모의 라운드 실행'; } }
+      token().then(function (t) {
+        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
+        return post('api/desk/paper-trade/run', { symbol: sym });
+      }).then(function (d) {
+        done();
+        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 필요합니다.'); }
+        if (d && d.ok && d.round) { if (inp) inp.value = d.round.symbol || sym; PT.loaded = true; }
+        ptRender(d);
+      }).catch(function (e) {
+        done();
+        ptRender({ ok: false, error: (e && e.message) || '네트워크 오류가 발생했습니다.' });
+      });
+    }
+    function ptReset() {
+      if (!hasAdmin() || PT.busy) return;
+      if (typeof window.confirm === 'function' && !window.confirm('가상 원장을 초기 가상 자본 1,000만 원으로 초기화할까요? 가상 기록만 지워지며 실거래·계좌와 무관합니다.')) return;
+      PT.busy = true;
+      var btn = ptEl('ptReset');
+      if (btn) btn.disabled = true;
+      function done() { PT.busy = false; if (btn) btn.disabled = false; }
+      token().then(function (t) {
+        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
+        return post('api/desk/paper-trade/reset', {});
+      }).then(function (d) {
+        done();
+        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 필요합니다.'); }
+        ptRender(d);
+      }).catch(function (e) {
+        done();
+        ptRender({ ok: false, error: (e && e.message) || '초기화에 실패했습니다.' });
+      });
+    }
+
     function render(d) {
       if (D.timer) { clearInterval(D.timer); D.timer = 0; }
       var box = $('#deskBody');
@@ -3356,8 +3554,11 @@
       html += legalLine();
       html += '<div class="disclaimer">' + esc(d.disclaimer || DISCLAIMER) + '</div>';
       box.innerHTML = html;
+      var ptInp = ptEl('ptSymbol');
+      if (ptInp && !ptInp.value && d.symbol) ptInp.value = d.symbol;
       tmPrefill(d.price);
       tmRun(true);
+      if (!PT.loaded) ptLoad();
     }
 
     function fail(msg) {
@@ -3387,6 +3588,7 @@
     }
 
     function load(sym) {
+      if (!PT.loaded && hasAdmin()) ptLoad();
       var q = String(sym || '').trim();
       if (!q) {
         if (D.data && D.data.symbol) q = D.data.symbol;
@@ -3417,6 +3619,10 @@
       if (rf) rf.addEventListener('click', function () { load(D.sym || (S.report && S.report.symbol)); });
       var tr = tmEl('tmRun');
       if (tr) tr.addEventListener('click', function () { tmRun(false); });
+      var pr = ptEl('ptRun'), px = ptEl('ptReset'), pin = ptEl('ptSymbol');
+      if (pr) pr.addEventListener('click', function () { ptRun(); });
+      if (px) px.addEventListener('click', function () { ptReset(); });
+      if (pin) pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ptRun(); } });
     }
 
     return {
