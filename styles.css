@@ -1891,3 +1891,9 @@ body.is-away .app { filter: blur(7px); transition: filter .18s ease; }
 .pt-pos-table th:first-child, .pt-pos-table td:first-child { text-align: left; white-space: normal; min-width: 130px; }
 .pt-pos-table th { font-size: 10px; color: var(--tx-3); font-weight: 700; }
 .pt-pos-table td.num { font-family: var(--f-n); }
+
+/* ── 2026-12-24 · 관리자 분석실 바로가기 탭 (모의투자·타임머신·8대 에이전트) ── */
+.dk-jump { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; -webkit-overflow-scrolling: touch; }
+.dk-jump button { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--tx-2); border-radius: 999px; padding: 8px 13px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.dk-jump button.on { color: #0b0e12; background: var(--amber); border-color: var(--amber); }
+.ccs-admsec .pt-wrap { margin-top: 10px; }

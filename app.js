@@ -3438,7 +3438,7 @@
             '<div class="tm-vsum">' + esc(dec.reason || '') + ' · ' + esc(v.label || '') + ' · 빨강 ' + ((v.votes || {}).red || 0) + ' · 파랑 ' + ((v.votes || {}).blue || 0) + ' · 중립 ' + ((v.votes || {}).gray || 0) + '</div>' +
           '</div>' + html;
       } else {
-        html = '<div class="xs dim" style="margin-bottom:6px">아직 실행 전인 가상 원장입니다. 위에 종목을 넣고 <b>🤖 모의 라운드 실행</b>을 누르면 7역할이 판정하고 가상 진입·청산을 기록합니다.</div>' + html;
+        html = '<div class="xs dim" style="margin-bottom:6px">아직 실행 전인 가상 원장입니다. 위의 <b>⚡ 전체 시장 자동 스캔 + 자동 정리 실행</b> 버튼을 누르면 7역할이 판정하고 가상 진입·청산을 기록합니다.</div>' + html;
       }
       var tm = d.timemachine;
       if (tm && tm.ok) {
@@ -3795,6 +3795,20 @@
       if (tr) tr.addEventListener('click', function () { tmRun(false); });
       var pr = ptEl('ptRun'), px = ptEl('ptReset'), pin = ptEl('ptSymbol'), pa = ptEl('ptAutoRun');
       if (pa) pa.addEventListener('click', function () { ptAutoRun(); });
+      /* 2026-12-24 — 관리자 분석실 바로가기 탭: 맨 위에서 모의투자·타임머신·8대 에이전트로 즉시 이동 */
+      $$('#dkJump [data-jk]').forEach(function (jb) {
+        jb.addEventListener('click', function () {
+          var k = jb.getAttribute('data-jk');
+          $$('#dkJump [data-jk]').forEach(function (x) {
+            x.classList.toggle('on', x === jb);
+            x.setAttribute('aria-selected', x === jb ? 'true' : 'false');
+          });
+          var target = k === 'pt' ? ptEl('ptPanel') : (k === 'tm' ? tmEl('tmPanel') : document.getElementById('deskBody'));
+          if (target && target.scrollIntoView) {
+            try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e2) { target.scrollIntoView(); }
+          }
+        });
+      });
       if (pr) pr.addEventListener('click', function () { ptRun(); });
       if (px) px.addEventListener('click', function () { ptReset(); });
       if (pin) pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ptRun(); } });
@@ -3806,7 +3820,10 @@
       reveal: function () { var ok = reveal(); bind(); return ok; },
       conceal: conceal,
       load: function (sym) { bind(); load(sym); },
-      pin: adminPin
+      pin: adminPin,
+      /* 2026-12-24 — 관리자 콘솔 '🤖 모의투자' 탭에서 원장을 바로 불러오게 */
+      ptLoad: function () { bind(); ptLoad(); },
+      ptAutoRun: ptAutoRun
     };
   })();
   window.DJS_DESK = DESK;
@@ -5869,6 +5886,8 @@ function sha256(ascii) {
 
     function purge(reason) {
       sessionEnd();
+      /* 모의투자 패널을 콘솔 안에 옮겨 두었으면 먼저 분석실로 돌려놓은 뒤 콘솔을 제거한다 (2026-12-24) */
+      try { homePtPanel(); } catch (e0) {}
       try { if (view && view.parentNode) view.parentNode.removeChild(view); } catch (e) {}
       view = null;
       try { document.body.classList.remove("ccs-adm-lock"); } catch (e) {}
@@ -6853,6 +6872,8 @@ function sha256(ascii) {
         view.classList.add("on");
         /* 분석실로 나가며 숨긴 호스트를 다시 켜야 로고 5회 탭으로 되돌아올 수 있다 */
         try { var _h = host(); if (_h) _h.classList.add("on"); } catch (e) {}
+        /* 분석실로 돌려높았던 모의투자 패널을 다시 콘솔 탭으로 */
+        try { takePtPanel($('[data-as="pt"]', view)); if (typeof DESK !== "undefined" && DESK && DESK.ptLoad) DESK.ptLoad(); } catch (e2) {}
         if (gate) gate.classList.remove("on");
         startClock(); return;
       }
@@ -6868,17 +6889,20 @@ function sha256(ascii) {
         '<button type="button" class="ccs-adminx" id="capAdmOut" aria-label="관리자 로그아웃" title="로그아웃">✕</button>' +
         "</div>" +
         '<div class="ccs-admtabs" role="tablist">' +
-        '<button type="button" class="on" data-at="ctl" role="tab">① 제어</button>' +
+        '<button type="button" class="on" data-at="pt" role="tab">🤖 모의투자</button>' +
+        '<button type="button" data-at="ctl" role="tab">① 제어</button>' +
         '<button type="button" data-at="upd" role="tab">② 업데이트</button>' +
         '<button type="button" data-at="key" role="tab">③ 키</button>' +
         '<button type="button" data-at="paper" role="tab">④ 🧪 단타 랩</button></div>' +
         '<div class="ccs-admbody">' +
-        '<section class="ccs-admsec on" data-as="ctl"></section>' +
+        '<section class="ccs-admsec on" data-as="pt"></section>' +
+        '<section class="ccs-admsec" data-as="ctl"></section>' +
         '<section class="ccs-admsec" data-as="upd"></section>' +
         '<section class="ccs-admsec" data-as="key"></section>' +
         '<section class="ccs-admsec" data-as="paper"></section>' +
         "</div>";
       panel.appendChild(view);
+      tab = "pt";
 
       /* 로그아웃 = 메모리 토큰 즉시 파기 */
       $("#capAdmOut", view).addEventListener("click", function () {
@@ -6906,6 +6930,8 @@ function sha256(ascii) {
       buildUpd($('[data-as="upd"]', view));
       buildKey($('[data-as="key"]', view));
       buildPaper($('[data-as="paper"]', view));
+      /* 2026-12-24 — 관리자 콘솔 첫 탭을 '🤖 모의투자'로: 잠금 해제 직후 원클릭 자동 스캔·잔고·진입내역이 한눈에 */
+      buildPtTab($('[data-as="pt"]', view));
       appendSecLog($('[data-as="ctl"]', view));
       appendDeskEntry($('[data-as="ctl"]', view));
       /* 관리자 전용 설치 칸 — 인증을 통과해 이 패널이 열린 뒤에만 붙는다 */
@@ -6915,6 +6941,55 @@ function sha256(ascii) {
         }
       } catch (e) {}
       startClock();
+    }
+
+    /* ── 2026-12-24 · 관리자 콘솔 첫 탭 '🤖 모의투자' ────────────────────────────
+       잠금 해제(PIN) 직후 모의투자 패널(#ptPanel — 원클릭 자동스캔·잔고·진입내역)을
+       콘솔 첫 탭으로 옮겨 와 바로 보이게 한다. 콘솔을 닫으면(purge) 분석실(#v-desk) 맨 위로 돌려놓는다. */
+    function homePtPanel() {
+      var p = document.getElementById('ptPanel');
+      var host = document.getElementById('v-desk');
+      if (!p || !host) return;
+      if (p.parentNode === host) return;
+      var jump = document.getElementById('dkJump');
+      if (jump && jump.parentNode === host) host.insertBefore(p, jump.nextSibling);
+      else host.insertBefore(p, host.firstChild);
+    }
+    function takePtPanel(sec) {
+      var p = document.getElementById('ptPanel');
+      if (!p || !sec) return null;
+      if (p.parentNode !== sec) sec.appendChild(p);
+      return p;
+    }
+    function leaveToDesk() {
+      if (!guard()) return;
+      homePtPanel();
+      var h = host();
+      if (view) view.classList.remove("on");
+      if (h) h.classList.remove("on");
+      try {
+        var gs = document.getElementById("ccsGenScreen");
+        if (gs) { gs.classList.remove("on"); gs.classList.remove("adm-open"); }
+      } catch (e) {}
+      try { if (typeof DESK !== "undefined" && DESK && DESK.reveal) DESK.reveal(); } catch (e) {}
+      showView("desk");
+      try { window.scrollTo({ top: 0, behavior: "auto" }); } catch (e) {}
+    }
+    function buildPtTab(sec) {
+      if (!sec) return;
+      sec.innerHTML =
+        '<div class="ccs-admsec2">' +
+        '<div class="ccs-admh">🤖 모의투자 — 7역할 AI 모의 트레이딩 · ⚡ 원클릭 자동 스캔</div>' +
+        '<div class="ccs-admlog" style="white-space:normal;line-height:1.65">가상 1,000만 원 원장만 갱신합니다. <b>실주문 0건 · 계좌 연동 0건 · 출금 권한 없음</b> · ' +
+        '빨강(상승 우위) / 파랑(하락 우위) / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님).<br>' +
+        '아래 <b>⚡ 전체 시장 자동 스캔 + 자동 정리 실행</b> 버튼 하나로 한국·미국 후보를 스캔 → 7역할·타임머신 10,000회 교차 검증 → ' +
+        '가격 구간 → 가상 진입 → 상단 목표·하단 기준·추적 도달 시 자동 가상 정리까지 실행합니다.</div>' +
+        '<div class="ccs-admacts"><button type="button" class="p" id="admPtDesk">🖥️ 분석실에서 크게 보기</button></div>' +
+        '</div>';
+      takePtPanel(sec);
+      var b = $("#admPtDesk", sec);
+      if (b) b.addEventListener("click", function () { leaveToDesk(); });
+      try { if (typeof DESK !== "undefined" && DESK && DESK.ptLoad) DESK.ptLoad(); } catch (e) {}
     }
 
     /* 관리자 전용 — 8대 에이전트 교차 분석실 입구(인증을 통과한 뒤에만 붙는다) */
@@ -6929,18 +7004,7 @@ function sha256(ascii) {
         '<div class="ccs-admacts"><button type="button" class="p" id="ccsDeskGo">분석실 열기</button></div>';
       sec.insertBefore(box, sec.firstChild);
       var b = $("#ccsDeskGo", box);
-      if (b) b.addEventListener("click", function () {
-        if (!guard()) return;
-        var h = host();
-        if (view) view.classList.remove("on");
-        if (h) h.classList.remove("on");
-        try {
-          var gs = document.getElementById("ccsGenScreen");
-          if (gs) { gs.classList.remove("on"); gs.classList.remove("adm-open"); }
-        } catch (e) {}
-        if (typeof DESK !== "undefined" && DESK && DESK.reveal) DESK.reveal();
-        showView("desk");
-      });
+      if (b) b.addEventListener("click", function () { leaveToDesk(); });
     }
 
     function appendSecLog(sec) {
