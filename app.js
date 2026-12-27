@@ -487,6 +487,16 @@
     return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'd=' + encodeURIComponent(DEVICE);
   }
 
+  /* 2026-12-27 — 입구(#djsPin)에서 관리자 코드를 1회 넣을 때 PIN 으로 받아 둔 X-Desk-Token(2시간).
+     새로고침 뒤 PIN 재입력 없이 모의투자·8대 교차분석 API 를 그대로 쓸 수 있다. */
+  function storedDeskTok() {
+    try {
+      var j = JSON.parse(sessionStorage.getItem('djs.desk.tok.v1') || 'null');
+      if (j && j.token && Number(j.exp) - 60 > Date.now() / 1000) return { token: String(j.token), exp: Number(j.exp) };
+    } catch (e) {}
+    return null;
+  }
+
   function quotaHit(d) {
     if (d && d.quota_exceeded) { QuotaUI.show(d); return true; }
     return false;
@@ -3116,6 +3126,8 @@
     function token() {
       var now = Date.now() / 1000;
       if (D.tok && D.exp - 60 > now) return Promise.resolve(D.tok);
+      var sd = storedDeskTok();
+      if (sd) { D.tok = sd.token; D.exp = sd.exp; return Promise.resolve(D.tok); }
       var pin = adminPin();
       if (!pin) return Promise.resolve('');
       return fetch(withDev('api/desk/token'), {
@@ -6405,6 +6417,8 @@ function sha256(ascii) {
       function token() {
         var now = Date.now() / 1000;
         if (PP.tok && PP.exp - 60 > now) return Promise.resolve(PP.tok);
+        var sd = storedDeskTok();
+        if (sd) { PP.tok = sd.token; PP.exp = sd.exp; return Promise.resolve(PP.tok); }
         var pin = String(SESS.pin || "");
         if (!pin) return Promise.resolve("");
         return fetch(withDev("api/desk/token"), {
@@ -7127,9 +7141,38 @@ function sha256(ascii) {
         });
       } catch (e) {}
       injectCss();
-      var start = function () { mount(); };
+      var start = function () { mount(); autoResume(); };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
       else start();
+    }
+
+    /* 2026-12-27 — 입구(#djsPin)에서 관리자 코드를 1회 넣고 새로고침되면 PIN 재입력 없이 관리자 콘솔을 바로 연다.
+       표시(djs.adm.auto.v1)는 invite-gate.js 가 관리자 해시 검증(+서버 /api/auth/passcode)을 통과했을 때만 3분짜리로 남긴다. */
+    function autoResume() {
+      if (sessionOk()) return false;
+      var raw = "";
+      try { raw = sessionStorage.getItem("djs.adm.auto.v1") || ""; } catch (e) { raw = ""; }
+      if (!raw) return false;
+      try { sessionStorage.removeItem("djs.adm.auto.v1"); } catch (e) {}
+      var o = null;
+      try { o = JSON.parse(raw); } catch (e) { o = null; }
+      if (!o || !o.ok || !o.exp || Date.now() > Number(o.exp)) return false;
+      /* 서버 관리자 토큰이 남아 있으면 유효성만 조용히 확인한다(실패해도 로컬 해시 검증을 통과한 세션이라 유지). */
+      try {
+        var tk = "";
+        try { var s = JSON.parse(sessionStorage.getItem("cpt.adm.tok.v1") || "null"); if (s && s.token) tk = String(s.token); } catch (e) {}
+        if (!tk) { try { tk = localStorage.getItem("cpt.admin.token") || ""; } catch (e) {} }
+        if (tk && window.fetch) {
+          fetch(((window.DONJUL_API || "").replace(/\/+$/, "")) + "/api/admin/check", { headers: { "X-Admin-Token": tk }, cache: "no-store" })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (j) { if (j && j.ok) logOnly("ok", "입구 코드 1회 — 서버 관리자 토큰 확인"); })
+            .catch(function () {});
+        }
+      } catch (e) {}
+      sessionStart();
+      logOnly("ok", "입구 코드 1회 — 관리자 콘솔 자동 열림");
+      openConsole();
+      return true;
     }
 
     return {

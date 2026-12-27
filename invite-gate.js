@@ -464,6 +464,55 @@
     } catch (e) { cb(''); }
   }
 
+  /* ── 관리자 1회 입장 (2026-12-27) ───────────────────────────────────────────
+     #djsPin(또는 방 비밀번호 칸)에 관리자 코드를 한 번만 넣으면
+       ① 기존 관리자 해시 검증 ② 서버 /api/auth/passcode 로 실제 관리자 세션 토큰 발급·저장
+       ③ X-Desk-Token(PIN 서명 토큰) 발급·저장 → 새로고침 뒤 PIN 재입력 없이 관리자 콘솔이 바로 열린다.
+     ※ 코드 원문은 어디에도 저장하지 않는다(토큰만 sessionStorage / cpt.admin.token). */
+  var K_AUTO = 'djs.adm.auto.v1';   // 새로고침 직후 1회만 관리자 콘솔 자동 열기(3분)
+  var K_DESK = 'djs.desk.tok.v1';   // X-Desk-Token(2시간) — 모의투자·8대 교차분석 요청용
+  function gateErr(t) { var e = document.querySelector('#djsGate .dg-err'); if (e) e.textContent = t || ''; }
+  function apiBase() { try { return String(window.DONJUL_API || '').replace(/\/+$/, ''); } catch (e) { return ''; } }
+  function saveAdminToken(code) {
+    var p = null;
+    try { if (window.CPT_ADMIN_ENTRY && window.CPT_ADMIN_ENTRY.passcode) p = window.CPT_ADMIN_ENTRY.passcode(code, 'donjul-scanner'); } catch (e) { p = null; }
+    if (!p || typeof p.then !== 'function') return Promise.resolve(false);
+    return p.then(function (r) {
+      var j = (r && r.body) || {};
+      if (r && r.status === 200 && j.ok && j.mode === 'admin' && j.token) {
+        try { localStorage.setItem('cpt.admin.token', String(j.token)); } catch (e) {}
+        try { sessionStorage.setItem('cpt.adm.tok.v1', JSON.stringify({ token: String(j.token), exp: Date.now() + (Number(j.expires_in) || 7200) * 1000 })); } catch (e) {}
+        return true;
+      }
+      return false;
+    }, function () { return false; });
+  }
+  function saveDeskToken(code) {
+    var b = apiBase();
+    if (!b || !window.fetch) return Promise.resolve(false);
+    return fetch(b + '/api/desk/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, cache: 'no-store',
+      body: JSON.stringify({ pin: String(code) })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+      if (d && d.ok && d.token) {
+        try { sessionStorage.setItem(K_DESK, JSON.stringify({ token: String(d.token), exp: Number(d.exp) || 0 })); } catch (e) {}
+        return true;
+      }
+      return false;
+    }).catch(function () { return false; });
+  }
+  function adminPass(code, enter) {
+    gateErr('관리자 확인 중…');
+    var finished = false;
+    function done() {
+      if (finished) return; finished = true;
+      try { sessionStorage.setItem(K_AUTO, JSON.stringify({ ok: 1, at: Date.now(), exp: Date.now() + 180000 })); } catch (e) {}
+      enter();
+    }
+    try { setTimeout(done, 12000); } catch (e) {}     // 서버가 느리면(콜드스타트) 로컬 해시 검증만으로 진행
+    saveAdminToken(code).then(function () { return saveDeskToken(code); }).then(done, done);
+  }
+
   /* 1단계 차단 — 카카오톡 전용 */
   function mountBlocked() {
     useCss();
@@ -500,7 +549,7 @@
           sessionSet(K_ROOM, roomMarkerNow());
           done(true);
         }
-        if (ok) return enter();
+        if (ok) return adminPass(d, enter);
         friendEnter(v, function (mode) {
           if (mode) return enter();
           var ms = secFail();
@@ -544,7 +593,7 @@
       digest(d, t.h, t.j, function (ok) {
         if (ok) { sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
         pinHash(d, function (isAdmin) {
-          if (isAdmin) { sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
+          if (isAdmin) return adminPass(d, function () { sessionSet(K_ROOM, roomMarkerNow()); done(true); });
           friendEnter(v, function (mode) {
             if (mode) { sessionSet(K_PASS, CFG_TOKEN); sessionSet(K_ROOM, roomMarkerNow()); return done(true); }
             var o = secGet(), f = num(o.f) + 1;
