@@ -3422,6 +3422,7 @@
       if (!d || d.ok === false) {
         o.innerHTML = '<div class="panel panel-pad"><div class="err"><b>' + esc((d && d.error) || '모의 트레이딩 결과를 불러오지 못했습니다.') + '</b>' +
           '<div class="sm" style="margin-top:6px">잠시 후 다시 시도해 주세요. · 점검용(투자 권유 아님)</div></div></div>';
+        try { if (window.DJS_RADAR) window.DJS_RADAR.ingest(d || { ok: false }, 'status'); } catch (e0) {}
         return;
       }
       PT.data = d;
@@ -3464,6 +3465,7 @@
         (d.word_audit && d.word_audit.ok ? '금지 단어 0/0 검사 통과' : '문구 검사 확인 필요') +
         (d.elapsed_ms ? ' · 계산 ' + d.elapsed_ms + 'ms' : '') + '</div>';
       o.innerHTML = html;
+      try { if (window.DJS_RADAR) window.DJS_RADAR.ingest(d, 'round'); } catch (e0) {}
     }
     function ptHeaders(t) {
       var h = { 'Accept': 'application/json', 'Cache-Control': 'no-store' };
@@ -3477,7 +3479,8 @@
         return fetch(withDev('api/desk/paper-trade'), { method: 'GET', headers: ptHeaders(t), cache: 'no-store' })
           .then(function (r) { return r.json(); });
       }).then(function (d) {
-        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; return; }
+        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; try { if (window.DJS_RADAR) window.DJS_RADAR.ingest({ ok: false, adminOnly: true }, 'status'); } catch (e0) {} return; }
+        if (!(d && d.ok)) { try { if (window.DJS_RADAR) window.DJS_RADAR.ingest(d || { ok: false }, 'status'); } catch (e0) {} }
         if (d && d.ok) {
           PT.loaded = true;
           var cur = ptEl('ptSymbol');
@@ -3489,7 +3492,7 @@
             ptRender(d);
           }
         }
-      }).catch(function () {});
+      }).catch(function () { try { if (window.DJS_RADAR) window.DJS_RADAR.ingest({ ok: false, error: '네트워크 오류' }, 'status'); } catch (e0) {} });
     }
     function ptRun() {
       if (!hasAdmin() || PT.busy) return;
@@ -3600,6 +3603,7 @@
       if (!d || d.ok === false) {
         o.innerHTML = '<div class="panel panel-pad"><div class="err"><b>' + esc((d && d.error) || '자동 스캔 결과를 불러오지 못했습니다.') + '</b>' +
           '<div class="sm" style="margin-top:6px">잠시 후 다시 시도해 주세요. · 점검용(투자 권유 아님)</div></div></div>';
+        try { if (window.DJS_RADAR) window.DJS_RADAR.ingest(d || { ok: false }, 'status'); } catch (e0) {}
         return;
       }
       PT.data = d;
@@ -3662,6 +3666,7 @@
         (d.word_audit && d.word_audit.ok ? '금지 단어 0건 검사 통과' : '문구 검사 확인 필요') +
         (d.elapsedMs ? ' · 계산 ' + d.elapsedMs + 'ms' : '') + '</div>';
       o.innerHTML = html;
+      try { if (window.DJS_RADAR) window.DJS_RADAR.ingest(d, 'cycle'); } catch (e0) {}
     }
     function ptAutoRun() {
       if (!hasAdmin() || PT.busy) return;
@@ -3677,6 +3682,7 @@
       if (!(pick >= 1)) pick = 6;
       PT.busy = true;
       if (btn) { btn.disabled = true; btn.textContent = '⚡ 시장 전체 스캔 중…'; }
+      try { if (window.DJS_RADAR) window.DJS_RADAR.scanStart(market); } catch (e0) {}
       if (out) out.innerHTML = '<div class="panel panel-pad muted sm">⚡ 시장 전체를 스캔하고 있습니다 — 한국·미국 후보 수집 → 7역할·타임머신 10,000회 검증 → 가상 진입·자동 정리… (수십 초 걸릴 수 있습니다)</div>';
       function done() { PT.busy = false; if (btn) { btn.disabled = false; btn.textContent = '⚡ 전체 시장 자동 스캔 + 자동 정리 실행'; } }
       function call(tok) {

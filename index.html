@@ -42,7 +42,7 @@
 <script src="invite-gate.js?v=3.9.12"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.9.12">
+<link rel="stylesheet" href="styles.css?v=3.10.0">
 <link rel="stylesheet" href="standalone.css?v=3.9.8">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
@@ -458,6 +458,57 @@
             </div>
           </details>
         </div>
+        <!-- ═══ 🛰️ 원형 다중 AI 레이더 관제 (2026-12-27) — 가상 1,000만 원 모의투자 · 실돈 0원 · 출금 권한 0건 ═══ -->
+        <section class="rdr" id="ptRadar" aria-label="원형 다중 AI 레이더 모의투자 관제">
+          <div class="rdr-bar">
+            <div class="rdr-id">
+              <span class="rdr-ico" aria-hidden="true">🛰️</span>
+              <div>
+                <b>원형 다중 AI 레이더 관제</b>
+                <small>가상 1,000만 원 모의투자 · 7역할 교차 스캔 · 관제 전용</small>
+              </div>
+            </div>
+            <div class="rdr-badges">
+              <span class="rdr-badge safe" id="rdrSafe">실돈 0원 · 출금 권한 0건</span>
+              <span class="rdr-badge shadow" id="rdrShadow">SHADOW</span>
+              <span class="rdr-badge fresh fr-unknown" id="rdrFresh">신선도 UNKNOWN</span>
+              <span class="rdr-badge sess closed" id="rdrSess">장외 시뮬</span>
+              <button class="rdr-btn" id="rdrRescan" type="button" title="마지막 스캔 결과를 레이더로 다시 재생">🛰️ 레이더 재스캔</button>
+            </div>
+          </div>
+          <div class="rdr-grid">
+            <div class="rdr-stagewrap">
+              <div class="rdr-stage" id="rdrStage" role="img" aria-label="7역할 AI 원형 레이더 — 스캔·통과·차단·관찰·합의"></div>
+              <div class="rdr-cap" id="rdrCap">레이더 준비 중 — 모의투자 현황을 불러오면 7역할이 스캔을 시작합니다.</div>
+            </div>
+            <div class="rdr-panel rdr-pos" id="rdrPos">
+              <div class="rdr-panel-h"><b>📈 가상 포지션 요약</b><span>가상 1,000만 원 · 실주문 0건 · 점검용</span></div>
+              <div class="rdr-kpis">
+                <div class="rdr-kpi"><em>평가액 (가상)</em><b id="rdrKEquity">–</b></div>
+                <div class="rdr-kpi"><em>가상 현금</em><b id="rdrKCash">–</b></div>
+                <div class="rdr-kpi"><em>평가 손익</em><b id="rdrKPnl">–</b></div>
+                <div class="rdr-kpi"><em>승률 · MDD</em><b id="rdrKWin">–</b></div>
+              </div>
+              <svg class="rdr-spark" id="rdrSpark" viewBox="0 0 320 76" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="rdr-hold" id="rdrHoldList"><div class="rdr-hold-empty">보유 가상 포지션 불러오는 중…</div></div>
+            </div>
+            <div class="rdr-panel rdr-term" id="rdrTerm">
+              <div class="rdr-term-h">
+                <span class="rdr-term-t">$ tail -f radar.log</span>
+                <span class="rdr-term-dot" aria-hidden="true"></span>
+                <div class="rdr-term-tools" role="group" aria-label="레이더 로그 필터">
+                  <button type="button" class="rdr-chip on" data-rdrf="all">전체</button>
+                  <button type="button" class="rdr-chip" data-rdrf="scan">스캔</button>
+                  <button type="button" class="rdr-chip" data-rdrf="pass">통과</button>
+                  <button type="button" class="rdr-chip" data-rdrf="block">차단</button>
+                  <button type="button" class="rdr-chip" data-rdrf="hold">관찰</button>
+                  <button type="button" class="rdr-chip rdr-pause" id="rdrPause" aria-pressed="false">⏸ 일시정지</button>
+                </div>
+              </div>
+              <div class="rdr-term-body" id="rdrLogList" role="log" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
         <div id="ptOut" class="pt-out"><div class="xs dim">⚡ 위 버튼을 누르면 시장 전체 자동 스캔 + 자동 정리가 시작됩니다. 7역할(시장·차트·수급·타임머신 10,000회·리스크·모의 집행·성과 감사)이 가상 1,000만 원 원장만 갱신하며 실거래 주문은 0건입니다. · 점검용(투자 권유 아님)</div></div>
       </div>
       <div class="dk-top">
@@ -854,7 +905,8 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.9.17"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.10.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar.js?v=3.10.0"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.9"></scr' + 'ipt>');
 })();
 </script>
