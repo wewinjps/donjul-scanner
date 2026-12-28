@@ -264,14 +264,18 @@
     var s = settingsFromInputs();
     S.settings = s;
     C.saveSettings(s);
+    var didApply = false;
     if (S.ledger) {
       C.applySettingsToLedger(S.ledger, s);
       if (s.capital_krw !== Math.round(Number(S.ledger.capital_krw) || 0) && !(Number(S.ledger.total_runs) > 0)) {
-        C.applyCapitalChange(S.ledger, s.capital_krw);
+        var rr = C.applyCapitalChange(S.ledger, s.capital_krw);
+        didApply = !!(rr && rr.ok);
       }
       C.saveLocalLedger(S.ledger);
     }
     renderPresets(); renderCapNote(); renderProgress(); renderControl();
+    try { renderPerf(); } catch (eP) {}
+    if (didApply) { try { refreshFromLedger(); } catch (eR) {} }
     try { if (S.syncer) S.syncer.schedule('debounce'); } catch (eS) {}
   }
 
