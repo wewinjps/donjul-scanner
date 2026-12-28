@@ -529,9 +529,11 @@
   }
 
   function computeMdd(curve, capital) {
-    var peak = Number(capital) || CAPITAL_KRW, mdd = 0;
+    // 곡선 자체의 고점 기준으로 낙폭 계산 (시작 자본금이 아니라) — 자본금 차액 반영 후 MDD 왜곡 방지
+    var peak = null, mdd = 0;
     (curve || []).forEach(function (e) {
       var v = num(e && e.equityKrw); if (v == null) return;
+      if (peak == null) peak = v;
       if (v > peak) peak = v;
       if (peak > 0) { var dd = (peak - v) / peak * 100; if (dd > mdd) mdd = dd; }
     });
