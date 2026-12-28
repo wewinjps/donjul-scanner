@@ -28,6 +28,16 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function num(v) { var n = Number(v); return (v === null || v === undefined || v === '' || isNaN(n)) ? null : n; }
   function won(v) { var n = num(v); return n == null ? '–' : (Math.round(n).toLocaleString('ko-KR') + '원'); }
+  /* 자본금 한국어 표기: 1,000,000 → '100만 원' · 10,000,000 → '1,000만 원' · 100,000,000 → '1억 원' */
+  function capKo(v) {
+    var n = Math.round(Number(v) || 0);
+    if (n <= 0) return '0원';
+    if (n % 10000 !== 0) return n.toLocaleString('ko-KR') + '원';
+    var eok = Math.floor(n / 100000000), man = Math.round((n % 100000000) / 10000);
+    if (eok > 0 && man === 0) return eok.toLocaleString('ko-KR') + '억 원';
+    if (eok > 0) return eok.toLocaleString('ko-KR') + '억 ' + man.toLocaleString('ko-KR') + '만 원';
+    return man.toLocaleString('ko-KR') + '만 원';
+  }
   function pct(v, d) { var n = num(v); return n == null ? '–' : ((n > 0 ? '+' : '') + n.toFixed(d == null ? 2 : d) + '%'); }
   function signCls(v) { var n = num(v); return (n != null && n > 0) ? 'sa-up' : (n != null && n < 0) ? 'sa-down' : 'sa-flat'; }
   function hhmm(iso) { var t = String(iso || ''); return t.length >= 16 ? t.slice(11, 16) : (t || '–'); }
@@ -109,10 +119,33 @@
   function renderCapNote() {
     var ledCap = S.ledger ? Math.round(Number(S.ledger.capital_krw) || 0) : null;
     var inpCap = Math.round(Number(($('saCapital') || {}).value) || 0);
+    var pending = !!(ledCap != null && ledCap > 0 && inpCap > 0 && inpCap !== ledCap);
+    var actions = $('saCapActions'), btnA = $('saApplyCapital'), hint = $('saCapHint');
+    if (actions) actions.classList.toggle('pending', pending);
+    if (btnA) {
+      btnA.classList.toggle('hot', pending);
+      btnA.classList.toggle('idle', !pending);
+      btnA.textContent = pending ? ('💰 ' + capKo(inpCap) + ' 반영하기') : '💰 자본금 반영';
+      btnA.setAttribute('aria-label', pending ? ('입력한 시작 자본금 ' + won(inpCap) + ' 반영하기') : '자본금 반영');
+    }
+    if (hint) {
+      if (pending) {
+        hint.hidden = false;
+        hint.textContent = '⚠️ 아직 반영 전 — 위 [💰 ' + capKo(inpCap) + ' 반영하기]를 눌러야 원장 시작 자본금이 ' + capKo(inpCap) + '으로 바뀝니다. (또는 아래 [🔄 초기화·새로 시작]으로 0회 새 원장)';
+      } else { hint.hidden = true; hint.textContent = ''; }
+    }
     if ($('saCapNote')) {
+      $('saCapNote').style.color = '';
       if (ledCap == null || ledCap <= 0) $('saCapNote').textContent = '원장 시작 자본 –';
-      else if (inpCap === ledCap) $('saCapNote').textContent = '원장 시작 자본 ' + won(ledCap);
-      else $('saCapNote').textContent = '반영 대기: ' + won(inpCap) + ' (차액 ' + ((inpCap - ledCap) > 0 ? '+' : '') + won(inpCap - ledCap) + ')';
+      else if (!pending) $('saCapNote').textContent = '✅ 원장 시작 자본 ' + capKo(ledCap) + ' (' + won(ledCap) + ')';
+      else {
+        $('saCapNote').style.color = 'var(--amber)';
+        $('saCapNote').textContent = '반영 대기: ' + capKo(inpCap) + ' (' + won(inpCap) + ') · 차액 ' + ((inpCap - ledCap) > 0 ? '+' : '') + won(inpCap - ledCap);
+      }
+    }
+    if ($('saTopNote')) {
+      var topCap = (ledCap && ledCap > 0) ? ledCap : (inpCap > 0 ? inpCap : 10000000);
+      $('saTopNote').textContent = '가상 ' + capKo(topCap) + ' · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님)';
     }
     if ($('saCapUsage')) {
       var used = 0;
@@ -121,21 +154,97 @@
       $('saCapUsage').textContent = '저장 용량 ' + (used / 1024).toFixed(1) + ' KB / 5,000 KB (' + pctv.toFixed(1) + '%) · 자동 압축 ON · 365일 무제한';
     }
   }
+
+  /* ── 입력 설정 그대로 새로 시작(0회 · 현금 100% · 수익률 0.00%) ───────── */
+  function orderModeText(s) {
+    if (s.order_mode === 'amount') return '1회 매수 금액 ' + won(s.order_amount_krw);
+    if (s.order_mode === 'pct') return '자본 대비 ' + s.order_pct + '%';
+    return '자동 균등 (자본÷후보 ' + s.candidate_count + ') · 금액 ' + won(s.order_amount_krw) + ' / 비중 ' + s.order_pct + '%';
+  }
+  function freshSummaryText(s, nc) {
+    return '아래 입력 설정 그대로 새로 시작합니다:\n' +
+      '· 시작 자본금: ' + won(nc) + ' (' + capKo(nc) + ') — 현금 100%\n' +
+      '· 1회 매수: ' + orderModeText(s) + '\n' +
+      '· 가동 횟수: ' + (s.target_runs > 0 ? (s.target_runs + '회') : '무한(24시간 상시)') + ' · 실행 간격: ' + fmtInterval(s.interval_seconds) + '\n' +
+      '· 시장 범위: ' + (s.market_scope === 'KR' ? '한국장' : s.market_scope === 'US' ? '미국장' : '전체(한국+미국)') + ' · 상단 ' + s.upper_pct + '% / 하단 ' + s.lower_pct + '% / 추적 ' + s.trail_pct + '%';
+  }
+  function confirmFreshStartSecond(s, nc) {
+    var led = S.ledger || {};
+    var runs = Number(led.total_runs) || 0, poss = (led.positions || []).length, trades = (led.trades || []).length;
+    var second = '⚠️ 마지막 확인입니다. (2/2)\n\n' +
+      '새 시작 자본금 ' + won(nc) + ' (' + capKo(nc) + ') · 누적 0회 · 현금 100% · 수익률 0.00%로 초기화합니다.\n' +
+      '기존 누적 ' + runs + '회 · 보유 ' + poss + '건 · 체결 ' + trades + '건은 되돌릴 수 없습니다.\n계속할까요?';
+    if (!window.confirm(second)) return;
+    commitFreshStart(s, nc);
+  }
+  function commitFreshStart(s, nc) {
+    var prev = S.ledger || null;
+    var had = !!(prev && ((Number(prev.total_runs) || 0) > 0 || (prev.positions || []).length || (prev.trades || []).length));
+    if (had) backupJson();   // 2중 안전 — 초기화 직전 현재 원장 JSON 자동 백업
+    var fresh = C.resetLedgerWithCapital(s, prev);
+    S.ledger = fresh;
+    S.settings = s;
+    C.saveSettings(s);
+    C.applySettingsToLedger(S.ledger, s);
+    C.saveLocalLedger(S.ledger);
+    if (S.runtime) { S.runtime.cycle_done = 0; saveRuntime(); }
+    refreshFromLedger(); renderCapNote();
+    try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
+    toast('🔄 ' + capKo(nc) + '으로 새로 시작 완료 — 누적 0회 · 현금 100% · 수익률 0.00% (새로고침해도 유지 · reset_at 가드 ON)');
+  }
+  function resetFreshNow() {
+    var s = settingsFromInputs();
+    var nc = s.capital_krw;
+    var led = S.ledger || {};
+    var runs = Number(led.total_runs) || 0, poss = (led.positions || []).length, trades = (led.trades || []).length;
+    var first = '⚠️ 입력한 금액으로 초기화하고 새로 시작할까요? (1/2)\n\n' +
+      '지금까지 누적 ' + runs + '회 · 보유 종목 ' + poss + '건 · 체결 기록 ' + trades + '건이 모두 초기화되고,\n' +
+      '새 원장은 누적 0회 · 현금 100% · 수익률 0.00% 로 새로 시작됩니다.\n\n' +
+      freshSummaryText(s, nc) + '\n\n' +
+      '기존 기록이 필요하면 먼저 [⬇ JSON 백업]으로 저장해 두세요.\n(확인하면 현재 원장을 JSON으로 자동 백업한 뒤 한 번 더 확인합니다.)';
+    if (!window.confirm(first)) return;
+    confirmFreshStartSecond(s, nc);
+  }
+  function offerFreshStartFromShortfall(s, nc, cash, minCapital, holdVal) {
+    var led = S.ledger || {};
+    var runs = Number(led.total_runs) || 0, poss = (led.positions || []).length, trades = (led.trades || []).length;
+    var msg = '⚠️ 현금 부족 — 차액만으로는 감액할 수 없습니다.\n\n' +
+      '지금 보유 종목에 약 ' + won(holdVal) + '이(가) 묶여 있고 현금은 ' + won(cash) + '뿐이라(누적 ' + runs + '회 · 보유 ' + poss + '건 · 체결 ' + trades + '건),\n' +
+      '기존 기록을 그대로 둔 채 차액만 줄이는 감액은 최소 ' + won(minCapital) + '까지만 가능합니다.\n' +
+      '(그대로 줄이면 현금만 0원이 되고 시작 자본금이 작아져 수익률이 가짜로 폭등하므로 차단했습니다)\n\n' +
+      '기존 기록을 초기화하고 새 자본금 ' + won(nc) + ' (' + capKo(nc) + ')으로 새로 시작할까요?\n' +
+      '· 확인하면 현재 원장을 JSON으로 자동 백업한 뒤 한 번 더 확인을 받습니다.\n' +
+      '· 새 원장: 누적 0회 · 현금 100% · 수익률 0.00% · 입력한 설정 그대로 유지';
+    if (!window.confirm(msg)) return;
+    confirmFreshStartSecond(s, nc);
+  }
   function applyCapitalNow() {
     if (!S.ledger) return;
     var s = settingsFromInputs();
     var nc = s.capital_krw;
     var old = Math.round(Number(S.ledger.capital_krw) || 0);
-    if (nc === old) { toast('시작 자본금이 이미 ' + won(old) + '과 같습니다'); return; }
+    if (nc === old) { toast('시작 자본금이 이미 ' + capKo(old) + '과 같습니다 — 아래 [🔄 입력 금액으로 초기화·새로 시작]으로 0회 새 원장을 시작할 수 있어요'); return; }
     var diff = nc - old;
-    if (!window.confirm('시작 자본금을 ' + won(old) + ' → ' + won(nc) + ' 로 반영할까요?\n\n기존 현금에 차액(' + (diff > 0 ? '+' : '') + won(diff) + ')만 안전하게 가감합니다.\n보유 포지션·체결 로그·자산곡선은 그대로 보존됩니다.')) return;
+    var cash = Math.round(Number(S.ledger.cash_krw) || 0);
+    var minCapital = Math.max(1, old - cash);
+    if (diff < 0 && nc < minCapital) {
+      var holdVal = Math.round(Number((S.ledger.portfolio || {}).investedKrw) || 0);
+      offerFreshStartFromShortfall(s, nc, cash, minCapital, holdVal);
+      return;
+    }
+    if (!window.confirm('시작 자본금을 ' + won(old) + ' (' + capKo(old) + ') → ' + won(nc) + ' (' + capKo(nc) + ') 로 반영할까요?\n\n' +
+      '기존 현금에 차액(' + (diff > 0 ? '+' : '') + won(diff) + ')만 안전하게 가감합니다.\n보유 포지션·체결 로그·자산곡선은 그대로 보존됩니다.')) return;
     var res = C.applyCapitalChange(S.ledger, nc);
-    if (!res.ok) { toast('자본금 반영 실패: ' + res.error); return; }
+    if (!res.ok) {
+      if (res.reason === 'insufficient_cash') { offerFreshStartFromShortfall(s, nc, res.cashKrw, res.minCapital, res.investedKrw); return; }
+      toast('자본금 반영 실패: ' + (res.error || res.reason || '알 수 없는 오류')); return;
+    }
+    C.saveSettings(s);
     C.saveLocalLedger(S.ledger);
     refreshFromLedger();
     renderCapNote();
     try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
-    toast('💰 자본금 반영 완료 — ' + won(res.from) + ' → ' + won(res.to) + (res.partial ? ' · 현금 부족으로 일부만' : ''));
+    toast('💰 자본금 반영 완료 — ' + capKo(res.from) + ' → ' + capKo(res.to) + ' (현금 ' + (res.diff > 0 ? '+' : '') + won(res.diff) + ' · 포지션 보존)');
   }
   function setIntervalSec(sec, why) {
     if ($('saInterval')) $('saInterval').value = sec;
@@ -254,6 +363,8 @@
     S.ledger = C.freshLedger(S.settings);
     C.saveLocalLedger(S.ledger);
     return C.fetchServerLedger().then(function (srv) {
+      // reset_at 가드: 초기화·새로 시작한 원장이나 이미 기록이 있는 원장은 서버 원장으로 절대 덮어쓰지 않는다
+      if (S.ledger && (S.ledger.reset_at || Number(S.ledger.total_runs) > 0 || (S.ledger.trades || []).length || (S.ledger.positions || []).length)) return S.ledger;
       if (srv && srv.schema) {
         S.serverLedger = srv;
         if (!S.seeded) {
@@ -469,7 +580,7 @@
         '<div class="sa-k"><em>승률 · MDD</em><b>' + (pf.winRatePct != null ? Number(pf.winRatePct).toFixed(1) + '%' : '–') + '</b><small>MDD ' + (pf.mddPct != null ? Number(pf.mddPct).toFixed(2) + '%' : '–') + ' · 체결 ' + trades.length + '건</small></div>' +
         '<div class="sa-k"><em>보유 · 현금</em><b>' + (pf.positionsCount || 0) + ' / ' + (pf.maxPositions || 6) + '</b><small>현금 ' + won(pf.cashKrw) + ' · 투입 ' + (pf.exposurePct != null ? Number(pf.exposurePct).toFixed(1) : '0.0') + '%</small></div>' +
       '</div>' +
-      '<div class="sa-spark" title="가상 자산곡선 (기준 10,000,000원)">' + spark(curve, cap) + '</div>';
+      '<div class="sa-spark" title="가상 자산곡선 (기준 ' + won(cap) + ')">' + spark(curve, cap) + '</div>';
   }
 
   function toast(msg) {
@@ -537,20 +648,17 @@
     reader.readAsText(file);
   }
   function resetLedger() {
+    var capNow = Math.round(Number(((S.settings || {}).capital_krw) || 10000000));
     if (!window.confirm('⚠️ 정말 가상 원장을 초기화할까요? (1/2)\n\n누적 횟수·포지션·체결 로그·자산곡선이 모두 새로 시작됩니다.\n복원용 JSON 백업을 자동으로 내려받습니다.')) return;
-    if (!window.confirm('⚠️ 마지막 확인입니다. (2/2)\n가상 원장을 초기 자본 1,000만 원으로 초기화합니다. 계속할까요?')) return;
+    if (!window.confirm('⚠️ 마지막 확인입니다. (2/2)\n가상 원장을 현재 시작 자본금 ' + won(capNow) + ' (' + capKo(capNow) + ') · 0회 · 수익률 0.00%로 초기화합니다. 계속할까요?')) return;
     backupJson();
-    var hist = (S.ledger && S.ledger.reset_history) || [];
-    var fresh = C.freshLedger(S.settings);
-    hist.push({ at: C.isoNow(), backup: 'auto-download-before-reset' });
-    fresh.reset_history = hist.slice(-20);
-    S.ledger = fresh;
+    S.ledger = C.resetLedgerWithCapital(S.settings, S.ledger || null);
     C.saveLocalLedger(S.ledger);
     S.runtime.cycle_done = 0;
     saveRuntime();
     refreshFromLedger();
     try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
-    toast('🗑 가상 원장을 초기화했습니다 (백업 JSON 내려받음)');
+    toast('🗑 가상 원장을 초기화했습니다 — ' + capKo(capNow) + ' · 0회 · 0.00% (백업 JSON 내려받음)');
   }
 
   /* ── 이벤트 ─────────────────────────────────────────────────────────── */
@@ -577,11 +685,12 @@
         if ($('saCapital')) $('saCapital').value = krw;
         onSettingsChanged();
         var ledCap = S.ledger ? Math.round(Number(S.ledger.capital_krw) || 0) : 0;
-        toast(ledCap === krw ? ('💰 시작 자본금 ' + won(krw) + ' 선택 — 저장 완료')
-          : ('💰 시작 자본금 ' + won(krw) + ' 선택 — [자본금 반영]을 누르면 기존 기록을 보존한 채 차액만 반영됩니다'));
+        toast(ledCap === krw ? ('💰 시작 자본금 ' + won(krw) + ' (' + capKo(krw) + ') 선택 — 저장 완료')
+          : ('💰 ' + capKo(krw) + ' 입력됨 — 바로 아래 [💰 ' + capKo(krw) + ' 반영하기]를 누르면 기존 기록을 보존한 채 차액만 반영, [🔄 초기화·새로 시작]은 0회 새 원장으로 시작합니다'));
       });
     });
     if ($('saApplyCapital')) $('saApplyCapital').addEventListener('click', applyCapitalNow);
+    if ($('saResetFresh')) $('saResetFresh').addEventListener('click', resetFreshNow);
     if ($('saBackup')) $('saBackup').addEventListener('click', backupJson);
     if ($('saCsv')) $('saCsv').addEventListener('click', exportCsv);
     if ($('saReset')) $('saReset').addEventListener('click', resetLedger);

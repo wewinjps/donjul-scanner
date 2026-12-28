@@ -424,7 +424,7 @@
         <div class="dk-top" style="margin-bottom:8px">
           <div class="row wrap" style="gap:6px">
             <span class="chip amber">⚡ 원클릭 자동 스캔·자동 정리 + 🤖 7역할 모의 트레이딩 팀</span>
-            <span class="xs dim">가상 1,000만 원 · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님)</span>
+            <span class="xs dim" id="saTopNote">가상 1,000만 원 · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님)</span>
             <span class="sa-badge ok">독립 엔진 · 기존 앱 영향 0% · 실돈 0원 · 출금 0건</span>
             <span class="dk-k desk-tag" style="margin-left:auto">ADMIN ONLY</span>
           </div>
@@ -478,6 +478,13 @@
             <div class="sa-money">
               <div class="sa-money-grid">
                 <label class="tm-f tm-f-sm"><span>시작 자본금(원)</span><input class="input" id="saCapital" type="number" min="100000" step="100000" value="10000000" inputmode="numeric" aria-label="시작 자본금(원)"></label>
+                <div class="sa-cap-actions" id="saCapActions" aria-live="polite">
+                  <div class="sa-cap-btns">
+                    <button type="button" class="sa-cap-btn sa-cap-apply idle" id="saApplyCapital">💰 자본금 반영</button>
+                    <button type="button" class="sa-cap-btn sa-cap-reset" id="saResetFresh">🔄 입력 금액으로 초기화·새로 시작</button>
+                  </div>
+                  <div class="sa-cap-hint" id="saCapHint" hidden></div>
+                </div>
                 <label class="tm-f tm-f-sm"><span>1회 매수 방식</span>
                   <select class="input" id="saOrderMode" aria-label="1회 매수 방식">
                     <option value="equal">자동 균등 (자본÷후보수)</option>
@@ -494,7 +501,6 @@
                 <button type="button" class="sa-preset" data-krw="10000000">1,000만</button>
                 <button type="button" class="sa-preset" data-krw="30000000">3,000만</button>
                 <button type="button" class="sa-preset" data-krw="100000000">1억</button>
-                <button type="button" class="sa-preset sa-preset-apply" id="saApplyCapital">💰 자본금 반영 (차액만)</button>
               </div>
               <div class="sa-row dim"><span id="saCapNote">원장 시작 자본 –</span><span id="saCapUsage">저장 용량 – KB / 5,000 KB</span></div>
             </div>
@@ -534,7 +540,7 @@
               <span class="rdr-ico" aria-hidden="true">🛰️</span>
               <div>
                 <b>원형 다중 AI 레이더 관제</b>
-                <small>가상 1,000만 원 모의투자 · 7역할 교차 스캔 · 관제 전용</small>
+                <small id="rdrCapTitle">가상 1,000만 원 모의투자 · 7역할 교차 스캔 · 관제 전용</small>
               </div>
             </div>
             <div class="rdr-badges">
@@ -551,7 +557,7 @@
               <div class="rdr-cap" id="rdrCap">레이더 준비 중 — 모의투자 현황을 불러오면 7역할이 스캔을 시작합니다.</div>
             </div>
             <div class="rdr-panel rdr-pos" id="rdrPos">
-              <div class="rdr-panel-h"><b>📈 가상 포지션 요약</b><span>가상 1,000만 원 · 실주문 0건 · 점검용</span></div>
+              <div class="rdr-panel-h"><b>📈 가상 포지션 요약</b><span id="rdrPosSub">가상 1,000만 원 · 실주문 0건 · 점검용</span></div>
               <div class="rdr-kpis">
                 <div class="rdr-kpi"><em>평가액 (가상)</em><b id="rdrKEquity">–</b></div>
                 <div class="rdr-kpi"><em>가상 현금</em><b id="rdrKCash">–</b></div>
@@ -578,7 +584,7 @@
             </div>
           </div>
         </section>
-        <div id="ptOut" class="pt-out"><div class="xs dim">⚡ 위 버튼을 누르면 시장 전체 자동 스캔 + 자동 정리가 시작됩니다. 7역할(시장·차트·수급·타임머신 10,000회·리스크·모의 집행·성과 감사)이 가상 1,000만 원 원장만 갱신하며 실거래 주문은 0건입니다. · 점검용(투자 권유 아님)</div></div>
+        <div id="ptOut" class="pt-out"><div class="xs dim">⚡ 위 버튼을 누르면 시장 전체 자동 스캔 + 자동 정리가 시작됩니다. 7역할(시장·차트·수급·타임머신 10,000회·리스크·모의 집행·성과 감사)이 가상 원장만 갱신하며 실거래 주문은 0건입니다. · 점검용(투자 권유 아님)</div></div>
       </div>
       <div class="dk-top">
         <div class="row wrap" style="gap:6px">
@@ -976,12 +982,12 @@
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="app.js?v=3.10.2"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar.js?v=3.11.1"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar_core.js?v=1.1.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar_core.js?v=1.1.1"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.1"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.10"></scr' + 'ipt>');
 })();
 </script>
-<script src="pwa-update.js?v=20261228a" data-pwa="update" defer></script>
+<script src="pwa-update.js?v=20261228c" data-pwa="update" defer></script>
 <script src="js/admin-entry.js?v=20261227a"></script>
 </body>
 </html>

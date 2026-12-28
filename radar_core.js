@@ -505,7 +505,7 @@
       fx_usdkrw: 1400, trade_cost_note: '가상 체결 비용: 매수 0.03% / 매도 KR 0.23%(수수료+거래세) · US 0.03%',
       guards: { realOrders: 0, brokerLinked: false, withdrawAllowed: false, realMoneyKrw: 0 },
       word_audit: { ok: true, hits: [], checked: FORBIDDEN_WORDS.length },
-      legal: LEGAL, reset_history: []
+      legal: LEGAL, reset_at: null, reset_history: []
     };
   }
   function normalizeLedger(led) {
@@ -924,17 +924,35 @@
     return rec;
   }
 
-  /* ── 시작 자본금 변경(차액만 안전 가감 · 기존 포지션/체결/자산곡선 보존) ── */
+  /* ── 시작 자본금 변경(차액만 안전 가감 · 기존 포지션/체결/자산곡선 보존) ──
+     현금 부족 감액(cash + diff < 0)은 절대 부분 반영하지 않는다 — capital_krw 만 줄여 두면
+     총자산(cash + invested) 대비 누적 수익률이 가짜로 폭등(예: +462%)하므로 ok:false 로 안전 거부한다.
+     (현금 부족 시 UI 는 초기화·새로 시작(resetLedgerWithCapital)을 안내한다) */
   function applyCapitalChange(led, newCapital) {
     led = normalizeLedger(led);
     var nc = num(newCapital);
-    if (nc == null || nc <= 0) return { ok: false, error: '시작 자본금은 1원 이상으로 입력해 주세요.' };
+    if (nc == null || nc <= 0) return { ok: false, reason: 'invalid_capital', error: '시작 자본금은 1원 이상으로 입력해 주세요.' };
     nc = Math.min(1000000000000, Math.round(nc));
     var old = Number(led.capital_krw) || CAPITAL_KRW;
     var diff = nc - old;
     var cash = Number(led.cash_krw) || 0;
+    if (diff === 0) return { ok: true, from: old, to: old, diff: 0, partial: false, unchanged: true };
+    if (diff < 0 && cash + diff < 0) {
+      // 보유 평가액은 원장을 건드리지 않고 계산만 한다 (거부 시 capital_krw·cash_krw·portfolio 모두 무변경)
+      var fxNow = Number(led.fx_usdkrw) || 1400, invested = 0;
+      (led.positions || []).forEach(function (p) {
+        var lp = num(p.lastPx); if (lp == null) lp = num(p.entryPx) || 0;
+        invested += (Number(p.qty) || 0) * lp * (p.market === 'US' ? fxNow : 1);
+      });
+      var minCapital = Math.max(1, old - cash);
+      return {
+        ok: false, reason: 'insufficient_cash',
+        error: '현금(' + Math.round(cash).toLocaleString('ko-KR') + '원)이 부족해 이 금액으로는 차액 감액이 불가합니다 — 최소 ' + minCapital.toLocaleString('ko-KR') + '원 이상만 가능합니다.',
+        from: old, requested: nc, diff: diff, cashKrw: Math.round(cash),
+        investedKrw: Math.round(invested), minCapital: minCapital
+      };
+    }
     var applied = diff, partial = false;
-    if (cash + applied < 0) { applied = -cash; partial = true; }
     led.cash_krw = cash + applied;
     led.capital_krw = nc;
     led.settings = led.settings || clone(DEFAULT_SETTINGS);
@@ -950,6 +968,31 @@
     refreshPortfolio(led, Number(led.fx_usdkrw) || 1400);
     led.updated_at = isoNow();
     return { ok: true, from: old, to: nc, diff: applied, partial: partial };
+  }
+
+  /* ── 입력 설정 그대로 새 원장으로 초기화(0회 · 현금 100% · 수익률 0.00%) ──
+     · settings(설정 객체) 또는 시작 자본금(숫자)으로 freshLedger 생성
+     · capital_krw = cash_krw = 시작 자본금 · positions/trades/equity_curve 0건 · netPnlPct 0.00%
+     · reset_at 타임스탬프를 남긴다 — 서버 원장(ledger.json) 재시드가 초기화된 원장을 도로 덮어쓰지 않게 하는 가드 */
+  function resetLedgerWithCapital(settings, previousLedger) {
+    var st = clone(DEFAULT_SETTINGS);
+    if (typeof settings === 'number') { st.capital_krw = settings; }
+    else if (settings && typeof settings === 'object') {
+      Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (settings[k] != null) st[k] = settings[k]; });
+    }
+    st = syncIntervalMinutes(normMoneySettings(st));
+    var fresh = freshLedger(st);
+    fresh.reset_at = isoNow();
+    var hist = (previousLedger && Array.isArray(previousLedger.reset_history)) ? previousLedger.reset_history.slice(-19) : [];
+    var prevInfo = previousLedger ? {
+      total_runs: Number(previousLedger.total_runs) || 0,
+      positions: (previousLedger.positions || []).length,
+      trades: (previousLedger.trades || []).length,
+      capital_krw: Number(previousLedger.capital_krw) || null
+    } : null;
+    hist.push({ at: fresh.reset_at, type: 'fresh_start_with_capital', capital_krw: fresh.capital_krw, previous: prevInfo, backup: 'auto-download-before-reset' });
+    fresh.reset_history = hist.slice(-20);
+    return fresh;
   }
 
   /* ── 저장소 헬퍼 ──────────────────────────────────────────────────── */
@@ -1054,6 +1097,7 @@
     fetchJsonNoStore: fetchJsonNoStore, fetchServerLedger: fetchServerLedger, fetchSnapshot: fetchSnapshot,
     clampIntervalSec: clampIntervalSec, syncIntervalMinutes: syncIntervalMinutes,
     normMoneySettings: normMoneySettings, applyCapitalChange: applyCapitalChange,
+    resetLedgerWithCapital: resetLedgerWithCapital,
     CAPS: CAPS, ensureStats: ensureStats, compactLedger: compactLedger, compactEquityCurve: compactEquityCurve,
     jsonBytes: jsonBytes, promoteDailyToMonthly: promoteDailyToMonthly,
     loadNetState: loadNetState, saveNetState: saveNetState, noteNetFailure: noteNetFailure, noteNetSuccess: noteNetSuccess,

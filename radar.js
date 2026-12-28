@@ -43,6 +43,15 @@
     var n = num(v);
     return n == null ? '–' : Math.round(n).toLocaleString('ko-KR') + '원';
   }
+  function capKo(v) {
+    var n = Math.round(Number(v) || 0);
+    if (n <= 0) return '0원';
+    if (n % 10000 !== 0) return n.toLocaleString('ko-KR') + '원';
+    var eok = Math.floor(n / 100000000), man = Math.round((n % 100000000) / 10000);
+    if (eok > 0 && man === 0) return eok.toLocaleString('ko-KR') + '억 원';
+    if (eok > 0) return eok.toLocaleString('ko-KR') + '억 ' + man.toLocaleString('ko-KR') + '만 원';
+    return man.toLocaleString('ko-KR') + '만 원';
+  }
   function pct(v, d) {
     var n = num(v);
     if (n == null) return '–';
@@ -433,6 +442,8 @@
       win.textContent = (w == null ? '–' : w.toFixed(1) + '%') + ' · MDD ' + (md == null ? '–' : md.toFixed(2) + '%');
     }
     var cap = num(pf.equityKrw) != null && num(pf.capitalKrw) != null ? num(pf.capitalKrw) : 10000000;
+    if (byId('rdrCapTitle')) byId('rdrCapTitle').textContent = '가상 ' + capKo(cap) + ' 모의투자 · 7역할 교차 스캔 · 관제 전용';
+    if (byId('rdrPosSub')) byId('rdrPosSub').textContent = '가상 ' + capKo(cap) + ' · 실주문 0건 · 점검용';
     sparkline(seriesEquity(d), cap);
 
     var eqCore = byId('rdrEquity'), pnlCore = byId('rdrPnl');
@@ -602,7 +613,7 @@
       setShadow('shadow');
       setFresh('UNKNOWN', '신선도 확인 전');
       NODES.forEach(function (n) { setNodeState(n.id, 'idle', '대기', ''); });
-      addLog('hold', 'SYS', '관찰', '원형 다중 AI 레이더 관제 연결 — 가상 1,000만 원 모의투자 · 실돈 0원 · 출금 권한 0건');
+      addLog('hold', 'SYS', '관찰', '원형 다중 AI 레이더 관제 연결 — 가상 원장 모의투자 · 실돈 0원 · 출금 권한 0건');
       fetchOs();
       setInterval(setSession, 60000);
     }

@@ -285,3 +285,33 @@ body.djs-has-install .app { padding-bottom: calc(118px + env(safe-area-inset-bot
 .sa-preset-apply { border-color: var(--amber); color: var(--amber); font-weight: 900; }
 #saCapNote { color: var(--tx-3); }
 #saCapUsage { color: var(--amber); }
+
+/* ── 시작 자본금 반영 · 초기화 원클릭 (입력칸 바로 아래 · 모바일 한눈에) ── */
+.sa-cap-actions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin: 1px 0 2px; }
+.sa-cap-btns { display: flex; gap: 6px; align-items: stretch; }
+.sa-cap-btn {
+  flex: 1 1 0; min-width: 0; border-radius: 11px; padding: 10px 8px;
+  font-size: 12.5px; font-weight: 900; line-height: 1.25; word-break: keep-all;
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--tx-2, var(--tx));
+  transition: transform .08s, filter .15s, box-shadow .2s, background .15s;
+}
+.sa-cap-btn:active { transform: scale(.98); }
+.sa-cap-apply.idle { border-color: color-mix(in srgb, var(--amber) 42%, var(--line-2)); color: var(--amber); background: transparent; }
+.sa-cap-apply.hot {
+  flex: 1.2 1 0; color: #1a1204; border-color: #ffe08a; font-size: 13.5px;
+  background: linear-gradient(180deg, #ffd166, #f7a81b);
+  box-shadow: 0 0 0 2px rgba(247, 179, 43, .35), 0 12px 26px -12px rgba(247, 179, 43, .9);
+  animation: saCapPulse 1.15s ease-in-out infinite;
+}
+@keyframes saCapPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(247, 179, 43, .32), 0 12px 26px -12px rgba(247, 179, 43, .85); }
+  50% { box-shadow: 0 0 0 5px rgba(247, 179, 43, .18), 0 14px 30px -10px rgba(247, 179, 43, 1); }
+}
+.sa-cap-reset {
+  flex: 1.15 1 0; font-size: 11.5px;
+  border-color: color-mix(in srgb, var(--down, #4c9bff) 45%, var(--line-2)); color: #9cc6ff;
+  background: color-mix(in srgb, var(--down, #4c9bff) 8%, transparent);
+}
+.sa-cap-hint { font-size: 11px; font-weight: 800; color: var(--amber); line-height: 1.45; word-break: keep-all; }
+.sa-cap-hint[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .sa-cap-apply.hot { animation: none; } }
