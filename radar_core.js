@@ -80,7 +80,9 @@
   var KEYS = {
     LEDGER: 'donjul_radar_ledger_v2',
     SETTINGS: 'donjul_radar_settings_v2',
-    RUNTIME: 'donjul_pc_radar_auto_v1'
+    RUNTIME: 'donjul_radar_runtime_v1',        // 홈피·앱 공통 런타임(같은 브라우저 같은 origin → 실시간 storage 동기화)
+    SYNC_TOKEN: 'donjul_radar_sync_token',     // 선택형 양방향 sync 토큰 — 이 기기 브라우저에만 저장(기본 빈값)
+    SYNC_META: 'donjul_radar_sync_meta_v1'     // 마지막 동기화 상태(토큰은 절대 저장하지 않음)
   };
   var SERVER_URLS = {
     ledger: 'https://wewinjps.github.io/donjul-radar-engine/data/ledger.json',
@@ -1051,10 +1053,37 @@
       cycle_target: Number(r.cycle_target || 0), heartbeat_at: r.heartbeat_at || null,
       wake_lock: !!r.wake_lock, last_trigger: r.last_trigger || null,
       mode: r.mode || ((Number(r.cycle_target || 0) > 0) ? 'burst' : 'infinite'),
-      last_completed: r.last_completed || null
+      last_completed: r.last_completed || null,
+      owner_id: r.owner_id || null,      // 자동 실행을 실제로 돌리는 탭 1개(중복 실행 방지)
+      owner_at: r.owner_at || null
     };
   }
   function saveRuntime(r) { return lsSet(KEYS.RUNTIME, r); }
+
+  /* 탭(세션) 고유 id — 같은 브라우저라도 탭마다 다름(sessionStorage) */
+  function tabId() {
+    try {
+      var k = 'donjul_radar_tab_id_v1';
+      var v = sessionStorage.getItem(k);
+      if (!v) { v = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); sessionStorage.setItem(k, v); }
+      return v;
+    } catch (e) { return 't' + Math.random().toString(36).slice(2, 12); }
+  }
+
+  /* 서버 원장(ledger.json) 재시드 가드:
+     · 로컬에 reset_at 이 있으면 서버 원장 updated_at 이 더 최신일 때만 받아들인다(초기화 상태 보호)
+     · 로컬에 이미 기록(가동·포지션·체결)이 있으면 서버 원장으로 덮어쓰지 않는다 */
+  function shouldAdoptServerLedger(local, srv) {
+    if (!srv || !srv.schema) return false;
+    if (!local) return true;
+    var lr = Date.parse(local.reset_at || 0) || 0;
+    if (local.reset_at) {
+      var su = Date.parse(srv.updated_at || 0) || 0;
+      if (lr >= su) return false;   // 로컬 초기화가 서버 원장보다 최신 → 옛 서버 원장이 덮어쓰지 못함
+    }
+    if (Number(local.total_runs) > 0 || (local.trades || []).length || (local.positions || []).length) return false;
+    return true;
+  }
 
   function applySettingsToLedger(led, s) {
     led.settings = led.settings || clone(DEFAULT_SETTINGS);
@@ -1094,6 +1123,7 @@
     runCycle: runCycle, lsGet: lsGet, lsSet: lsSet, loadLocalLedger: loadLocalLedger,
     saveLocalLedger: saveLocalLedger, loadSettings: loadSettings, saveSettings: saveSettings,
     loadRuntime: loadRuntime, saveRuntime: saveRuntime, applySettingsToLedger: applySettingsToLedger,
+    tabId: tabId, shouldAdoptServerLedger: shouldAdoptServerLedger,
     fetchJsonNoStore: fetchJsonNoStore, fetchServerLedger: fetchServerLedger, fetchSnapshot: fetchSnapshot,
     clampIntervalSec: clampIntervalSec, syncIntervalMinutes: syncIntervalMinutes,
     normMoneySettings: normMoneySettings, applyCapitalChange: applyCapitalChange,

@@ -518,6 +518,27 @@
               <input type="file" id="saFile" accept=".json,application/json" hidden>
               <button class="btn ghost sm sa-danger" id="saReset" type="button">🗑 원장 초기화 (2중 확인)</button>
             </div>
+            <div class="sa-sync-limit" id="saSyncLimit">🔄 <b>같은 기기(같은 브라우저) 홈피 ↔ 앱은 실시간 100% 자동 동기화</b>(storage 이벤트 — 새로고침 불필요) · 다른 기기(폰↔PC)는 아래 <b>☁️ 양방향 동기화 토큰</b> 또는 JSON 백업/복원.</div>
+            <!-- ☁️ 선택형(opt-in) 폰↔PC 양방향 동기화 — 토큰은 이 기기 브라우저 localStorage 에만 저장(코드·백업 0건) -->
+            <details class="sa-sync-box" id="saSyncBox">
+              <summary>☁️ 폰↔PC 양방향 동기화 (선택 · 0원 · donjul-radar-engine 저장소 전용 토큰)</summary>
+              <div class="sa-sync-body">
+                <div class="sa-sync-state" id="saSyncState">○ 토큰 없음 — 읽기 전용 모드</div>
+                <div class="sa-sync-row">
+                  <input type="password" id="saSyncToken" class="sa-sync-input" placeholder="fine-grained 저장소 토큰을 붙여넣기 (비밀번호형 · 이 기기 브라우저에만 저장)" autocomplete="off" spellcheck="false" aria-label="저장소 전용 동기화 토큰">
+                  <button type="button" class="btn ghost sm" id="saSyncSaveToken">🔐 토큰 저장</button>
+                  <button type="button" class="btn ghost sm" id="saSyncClearToken">토큰 삭제</button>
+                  <button type="button" class="btn gold sm" id="saSyncNow" disabled>☁️ 지금 양방향 동기화</button>
+                </div>
+                <ol class="sa-sync-guide">
+                  <li><b>발급 (0원)</b>: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">https://github.com/settings/personal-access-tokens/new</a> — Fine-grained Personal Access Token</li>
+                  <li><b>Repository access</b>: <b>Only select repositories</b> → <code>wewinjps/donjul-radar-engine</code> 만 선택 (타 저장소 0개!)</li>
+                  <li><b>Permissions</b>: <b>Repository → Contents: Read and write</b> 만 (Actions · Secrets · Admin 전부 <b>No access</b>!)</li>
+                </ol>
+                <div class="sa-sync-warn">🔒 이 기기 브라우저에만 저장되며 코드/백업 파일에 포함되지 않습니다. · PUT 커밋 <code>chore: sync radar ledger [skip ci]</code> · 409 SHA 충돌은 1회 자동 재조회 후 재시도 · 자동 푸시 최소 60초 간격 · 401/403 시 “토큰 권한 또는 만료를 확인해 주세요”</div>
+                <div class="sa-sync-note">동일한 <code>data/ledger.json</code> 단일 원장을 양방향 동기화합니다 — <b>reset_at 이 더 최신인 쪽이 이김</b>(초기화 전파/수신), 같거나 없으면 updated_at 최신 → total_runs 큰 쪽.</div>
+              </div>
+            </details>
             <a class="sa-home" id="saHomeBtn" href="https://wewinjps.github.io/donjul-radar-engine/" target="_blank" rel="noopener">
               <span class="sa-home-ico">🖥️</span>
               <span class="sa-home-tx"><b>PC 24시간 독립 홈피 열기</b><small>원형 레이더 · 30일 자산곡선 · 보유/체결 한 화면 · PC에서 24시간 상시 가동 · 기존 앱 영향 0% · 실돈 0원</small></span>
@@ -982,12 +1003,13 @@
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="app.js?v=3.10.2"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar.js?v=3.11.1"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar_core.js?v=1.1.1"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.1"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar_core.js?v=1.1.2"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar_sync.js?v=1.0.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.2"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.10"></scr' + 'ipt>');
 })();
 </script>
-<script src="pwa-update.js?v=20261228c" data-pwa="update" defer></script>
+<script src="pwa-update.js?v=20261228d" data-pwa="update" defer></script>
 <script src="js/admin-entry.js?v=20261227a"></script>
 </body>
 </html>

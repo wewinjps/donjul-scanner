@@ -14,14 +14,15 @@
   var C = window.DJR_CORE;
   if (!C) { try { console.warn('DJR_CORE 없음 — radar_core.js 확인'); } catch (e) {} return; }
 
-  var RUNTIME_KEY = 'donjul_radar_auto_app_v1';   // 앱(모바일/탭) 전용 가동 상태 (PC 홈피와 별도)
+  var RUNTIME_KEY = C.KEYS.RUNTIME;              // 홈피·앱 공통 런타임 키(같은 브라우저 같은 origin → 실시간 storage 동기화)
+  var TAB_ID = C.tabId();                        // 탭 고유 id — 자동 실행 탭 1개만(중복 실행 방지)
   var SNAP_CACHE_KEY = 'donjul_radar_snapshot_cache_v1';
   var SNAP_TTL_MS = 25000;                         // 스냅샷 캐시 TTL 25초
   var HOME_URL = C.SERVER_URLS.home;
 
   var S = {
     ledger: null, settings: null, runtime: null, snapshot: null, snapshotFetchedAt: 0, serverLedger: null,
-    busy: false, bound: false, initAt: 0, seeded: false
+    busy: false, bound: false, initAt: 0, seeded: false, syncer: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -58,7 +59,8 @@
       cycle_target: Number(r.cycle_target || 0), heartbeat_at: r.heartbeat_at || null,
       last_trigger: r.last_trigger || null,
       mode: r.mode || ((Number(r.cycle_target || 0) > 0) ? 'burst' : 'infinite'),
-      last_completed: r.last_completed || null
+      last_completed: r.last_completed || null,
+      owner_id: r.owner_id || null, owner_at: r.owner_at || null
     };
   }
   function saveRuntime() { C.lsSet(RUNTIME_KEY, S.runtime); }
@@ -191,6 +193,7 @@
     refreshFromLedger(); renderCapNote();
     try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
     toast('🔄 ' + capKo(nc) + '으로 새로 시작 완료 — 누적 0회 · 현금 100% · 수익률 0.00% (새로고침해도 유지 · reset_at 가드 ON)');
+    pushSync('now');
   }
   function resetFreshNow() {
     var s = settingsFromInputs();
@@ -245,6 +248,7 @@
     renderCapNote();
     try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
     toast('💰 자본금 반영 완료 — ' + capKo(res.from) + ' → ' + capKo(res.to) + ' (현금 ' + (res.diff > 0 ? '+' : '') + won(res.diff) + ' · 포지션 보존)');
+    pushSync('now');
   }
   function setIntervalSec(sec, why) {
     if ($('saInterval')) $('saInterval').value = sec;
@@ -268,6 +272,7 @@
       C.saveLocalLedger(S.ledger);
     }
     renderPresets(); renderCapNote(); renderProgress(); renderControl();
+    try { if (S.syncer) S.syncer.schedule('debounce'); } catch (eS) {}
   }
 
   /* ── 스냅샷·서버 원장 (독립 엔진 GitHub Pages JSON · cache no-store) ── */
@@ -363,18 +368,16 @@
     S.ledger = C.freshLedger(S.settings);
     C.saveLocalLedger(S.ledger);
     return C.fetchServerLedger().then(function (srv) {
-      // reset_at 가드: 초기화·새로 시작한 원장이나 이미 기록이 있는 원장은 서버 원장으로 절대 덮어쓰지 않는다
-      if (S.ledger && (S.ledger.reset_at || Number(S.ledger.total_runs) > 0 || (S.ledger.trades || []).length || (S.ledger.positions || []).length)) return S.ledger;
-      if (srv && srv.schema) {
-        S.serverLedger = srv;
-        if (!S.seeded) {
-          S.seeded = true;
-          var seeded = C.normalizeLedger(C.clone(srv));
-          seeded.local_seeded_from_server = { at: C.isoNow(), server_total_runs: srv.total_runs || 0 };
-          S.ledger = seeded;
-          C.applySettingsToLedger(S.ledger, S.settings);
-          C.saveLocalLedger(S.ledger);
-        }
+      // reset_at 가드: 초기화한 원장(reset_at 최신)이나 이미 기록이 있는 원장은 서버 원장으로 절대 덮어쓰지 않는다
+      if (!C.shouldAdoptServerLedger(S.ledger, srv)) return S.ledger;
+      S.serverLedger = srv;
+      if (!S.seeded) {
+        S.seeded = true;
+        var seeded = C.normalizeLedger(C.clone(srv));
+        seeded.local_seeded_from_server = { at: C.isoNow(), server_total_runs: srv.total_runs || 0 };
+        S.ledger = seeded;
+        C.applySettingsToLedger(S.ledger, S.settings);
+        C.saveLocalLedger(S.ledger);
       }
       return S.ledger;
     }).catch(function () { return S.ledger; });
@@ -429,6 +432,7 @@
       return { ok: false, error: (e && e.message) || '실행 오류' };
     }).then(function (res) {
       S.busy = false; renderControl(); renderProgress(); renderPerf();
+      try { if (res && res.ok) pushSync('debounce'); } catch (eS) {}
       return res;
     });
   }
@@ -443,6 +447,7 @@
     }
     S.settings = s; C.saveSettings(s);
     S.runtime.auto_running = true; S.runtime.mode = 'infinite';
+    S.runtime.owner_id = TAB_ID; S.runtime.owner_at = C.isoNow();
     S.runtime.cycle_started_at = C.isoNow(); S.runtime.cycle_done = 0; S.runtime.cycle_target = 0;
     S.runtime.next_run_at = new Date().toISOString(); S.runtime.heartbeat_at = C.isoNow();
     saveRuntime(); renderPresets(); renderProgress(); renderControl();
@@ -460,6 +465,7 @@
     }
     S.settings = s; C.saveSettings(s);
     S.runtime.auto_running = true; S.runtime.mode = 'burst';
+    S.runtime.owner_id = TAB_ID; S.runtime.owner_at = C.isoNow();
     S.runtime.cycle_started_at = C.isoNow(); S.runtime.cycle_done = 0; S.runtime.cycle_target = n;
     S.runtime.next_run_at = new Date().toISOString(); S.runtime.heartbeat_at = C.isoNow();
     saveRuntime(); renderPresets(); renderProgress(); renderControl();
@@ -470,8 +476,23 @@
     S.runtime.auto_running = false; S.runtime.next_run_at = null;
     saveRuntime(); renderProgress(); renderControl();
   }
+  function canRunAuto() {
+    var rt = S.runtime || {};
+    if (!rt.auto_running) return false;
+    if (!rt.owner_id || rt.owner_id === TAB_ID) {
+      if (!rt.owner_id) { rt.owner_id = TAB_ID; rt.owner_at = C.isoNow(); saveRuntime(); }
+      return true;
+    }
+    var hb = Date.parse(rt.heartbeat_at || rt.owner_at || 0) || 0;
+    if (!hb || (Date.now() - hb > 90000)) {
+      rt.owner_id = TAB_ID; rt.owner_at = C.isoNow(); rt.heartbeat_at = C.isoNow(); saveRuntime();
+      return true;
+    }
+    return false;
+  }
   function checkAuto() {
     if (!S.runtime || !S.runtime.auto_running || S.busy) return;
+    if (!canRunAuto()) return;
     var due = S.runtime.next_run_at ? Date.parse(S.runtime.next_run_at) : 0;
     if (!due || Date.now() >= due) {
       runOnce('auto').then(function (rec) {
@@ -643,6 +664,7 @@
         refreshFromLedger();
         try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
         toast('⬆ 복원 완료 — 누적 ' + (S.ledger.total_runs || 0) + '회 원장을 불러왔습니다');
+        pushSync('now');
       } catch (e) { toast('복원 실패: ' + ((e && e.message) || e)); }
     };
     reader.readAsText(file);
@@ -659,6 +681,7 @@
     refreshFromLedger();
     try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
     toast('🗑 가상 원장을 초기화했습니다 — ' + capKo(capNow) + ' · 0회 · 0.00% (백업 JSON 내려받음)');
+    pushSync('now');
   }
 
   /* ── 이벤트 ─────────────────────────────────────────────────────────── */
@@ -707,10 +730,84 @@
     }
     if (Date.now() - (S._beat || 0) >= 15000) {
       S._beat = Date.now();
-      S.runtime.heartbeat_at = C.isoNow();
-      saveRuntime();
+      if (!S.runtime.auto_running || !S.runtime.owner_id || S.runtime.owner_id === TAB_ID) {
+        S.runtime.heartbeat_at = C.isoNow();
+        saveRuntime();
+      }
       if ($('saBeat')) $('saBeat').textContent = '하트비트 ' + hhmm(S.runtime.heartbeat_at);
     }
+  }
+
+  /* ── ☁️ 양방향 sync + 같은 기기 실시간 storage 동기화 ─────────────────── */
+  function pushSync(mode) {
+    try { if (S.syncer) S.syncer.schedule(mode || 'now'); } catch (e) {}
+  }
+  function syncStateNow(meta, hasTok, extra) {
+    var el = $('saSyncState');
+    if (el && window.DJR_SYNC) el.textContent = window.DJR_SYNC.stateText(meta, hasTok, extra);
+    var b = $('saSyncNow');
+    if (b) { b.disabled = !hasTok; b.textContent = extra === 'syncing' ? '☁️ 동기화 중…' : '☁️ 지금 양방향 동기화'; }
+  }
+  function applyRemoteLedger(rem) {
+    if (!rem || !rem.schema) return;
+    var led = C.normalizeLedger(C.clone(rem));
+    S.ledger = led;
+    var st = C.clone(C.DEFAULT_SETTINGS);
+    if (led.settings) Object.keys(C.DEFAULT_SETTINGS).forEach(function (k) { if (led.settings[k] != null) st[k] = led.settings[k]; });
+    C.normMoneySettings(st); C.syncIntervalMinutes(st);
+    S.settings = st;
+    C.saveSettings(S.settings);
+    applySettingsToInputs(S.settings);
+    C.saveLocalLedger(S.ledger);
+    refreshFromLedger(); renderCapNote();
+    try { if (window.DJS_DESK && window.DJS_DESK.ptLoad) window.DJS_DESK.ptLoad(); } catch (e) {}
+  }
+  function ledgerSig(l) {
+    if (!l) return '';
+    return [l.updated_at || '', l.reset_at || '', l.total_runs || 0, l.capital_krw || 0, l.cash_krw || 0,
+      (l.trades || []).length, (l.positions || []).length, (l.equity_curve || []).length].join('|');
+  }
+  function editingInputs() {
+    var a = document.activeElement;
+    return !!(a && a.tagName === 'INPUT' && a.closest && a.closest('.sa-money, #ptPanel'));
+  }
+  function syncFromStorage() {
+    if (!S.ledger) return;
+    var s = C.loadSettings();
+    var led = C.loadLocalLedger();
+    var changed = false;
+    if (led && ledgerSig(led) !== ledgerSig(S.ledger)) {
+      S.ledger = led;
+      C.applySettingsToLedger(S.ledger, s);
+      changed = true;
+    }
+    if (JSON.stringify(s) !== JSON.stringify(S.settings)) {
+      S.settings = s;
+      if (!editingInputs()) applySettingsToInputs(s);
+      changed = true;
+    }
+    var rt = loadRuntime();
+    if (JSON.stringify(rt) !== JSON.stringify(S.runtime)) { S.runtime = rt; changed = true; }
+    if (changed) {
+      refreshFromLedger(); renderPresets(); renderCapNote();
+      toast('🔄 다른 탭(홈피↔앱) 변경을 즉시 반영했습니다 — 시작 자본 ' + capKo((S.ledger || {}).capital_krw) + ' · 누적 ' + ((S.ledger || {}).total_runs || 0) + '회');
+    } else {
+      renderProgress(); renderControl(); renderCapNote();
+    }
+  }
+  function initSync() {
+    var SY = window.DJR_SYNC;
+    if (!SY) return;
+    S.syncer = SY.createSyncer({
+      getLedger: function () { return S.ledger; },
+      applyPulled: applyRemoteLedger,
+      notify: function (m) { toast(m); },
+      onState: syncStateNow
+    });
+    SY.bindPanel({
+      tokenInput: 'saSyncToken', saveBtn: 'saSyncSaveToken', clearBtn: 'saSyncClearToken', nowBtn: 'saSyncNow',
+      syncer: S.syncer, notify: function (m) { toast(m); }, onState: syncStateNow
+    });
   }
 
   function init() {
@@ -719,6 +816,7 @@
     S.runtime = loadRuntime();
     applySettingsToInputs(S.settings);
     bind();
+    initSync();
     ensureLedger().then(function () {
       return loadSnapshot(false);
     }).then(function () {
@@ -734,7 +832,14 @@
       }
       if (!tickTimer) tickTimer = setInterval(tick, 500);
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && S.runtime && S.runtime.auto_running) checkAuto();
+        if (document.visibilityState === 'visible') { syncFromStorage(); if (S.runtime && S.runtime.auto_running) checkAuto(); }
+      });
+      window.addEventListener('focus', function () { syncFromStorage(); });
+      window.addEventListener('storage', function (e) {
+        if (!e || !e.key) return;
+        if (e.key.indexOf('donjul_radar_') !== 0 && e.key !== C.KEYS.RUNTIME) return;
+        if (e.key === C.KEYS.SYNC_TOKEN || e.key === C.KEYS.SYNC_META) { if (S.syncer) S.syncer.refreshState(); return; }
+        syncFromStorage();
       });
     });
   }
