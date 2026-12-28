@@ -566,12 +566,14 @@
       var v = num(t.netPnlKrw) || 0;
       if (v > 0) grossWin += v; else if (v < 0) grossLoss += -v;
     });
+    var curveMdd = computeMdd(led.equity_curve, capital);
+    if (led.stats && Number(led.stats.max_drawdown_pct || 0) > curveMdd) led.stats.max_drawdown_pct = curveMdd;
     var pf = {
       capitalKrw: Math.round(capital), equityKrw: Math.round(equity), cashKrw: Math.round(cash),
       investedKrw: Math.round(invested), exposurePct: equity > 0 ? Math.round(invested / equity * 1000) / 10 : 0,
       netPnlKrw: Math.round(equity - capital), netPnlPct: capital ? Math.round((equity - capital) / capital * 10000) / 100 : 0,
       winRatePct: closed > 0 ? Math.round(wins / closed * 1000) / 10 : null,
-      mddPct: Math.max(computeMdd(led.equity_curve, capital), Number(st.max_drawdown_pct || 0)),
+      mddPct: Math.max(curveMdd, Number(st.max_drawdown_pct || 0)),
       roundCount: Number(led.total_runs) || 0,
       maxPositions: Number(led.settings.candidate_count) || 6, haltedEntries: !!led.halted_entries,
       positionsCount: positions.length, tradesCount: closed,
