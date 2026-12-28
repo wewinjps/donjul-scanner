@@ -500,8 +500,11 @@
     var cycAt = lc.at || (d.cycle && d.cycle.at) || d.asOf || '–';
     var bits = [];
     if (cand) {
-      bits.push('관측 <b>' + esc(cand.name || cand.symbol || '') + '</b> ' + esc(cand.symbol || '') +
+      var isFlowR = (cand.source === 'dynamic_kr' || cand.source === 'dynamic_us');
+      bits.push('관측 ' + (isFlowR ? '<b>🔥 수급TOP</b> ' : '') + '<b>' + esc(cand.name || cand.symbol || '') + '</b> ' + esc(cand.symbol || '') +
         ' · 합의 <b>' + esc(cand.verdictLabel || '') + '</b>');
+      if (isFlowR) bits.push('수급 편입 <b>' + esc(cand.flowTag || '') + (cand.flowRank ? ' #' + esc(cand.flowRank) : '') + '</b>');
+      if (cand.volRatio != null) bits.push('거래량 배수 <b>' + Number(cand.volRatio).toFixed(2) + 'x</b>');
       var eg = cand.entryGuide || {};
       var pz = eg.pullbackZone || {};
       if (pz.low != null && pz.high != null) bits.push('눌림 지지 ' + esc(fmtPx(pz.low, cand.market)) + '~' + esc(fmtPx(pz.high, cand.market)));
@@ -512,12 +515,40 @@
     } else {
       bits.push('아직 스캔 기록 없음 — <b>⚡ 전체 시장 자동 스캔 + 자동 정리 실행</b>을 누르면 7역할 판정이 기록됩니다');
     }
-    bits.push('스캔 ' + esc(lc.scanCount != null ? lc.scanCount : '–') + '종목 · 후보 ' + esc(((d.candidates || lc.candidates || []).length)) + '종목 · 라운드 #' + esc((d.portfolio || {}).roundCount != null ? d.portfolio.roundCount : '–'));
+    var dsR = d.dynamic || null;
+    var dynTx = dsR ? (' (' + '고정 ' + esc(dsR.base_count || 100) + ' + 동적 수급 KR ' + esc(dsR.dynamic_kr || 0) + ' · US ' + esc(dsR.dynamic_us || 0) + ')') : '';
+    bits.push('스캔 ' + esc(lc.scanCount != null ? lc.scanCount : (d.scanTotal != null ? d.scanTotal : '–')) + '종목' + dynTx + ' · 후보 ' + esc(((d.candidates || lc.candidates || []).length)) + '종목 · 라운드 #' + esc((d.portfolio || {}).roundCount != null ? d.portfolio.roundCount : '–'));
+    bits.push('모드 <b>' + esc((d.strategyMode === 'balanced') ? '균형' : '⚡ 단타 수급 우선') + '</b>');
     bits.push('기준 ' + esc(cycAt));
     setCaption(bits.join(' · '));
+    renderDyn(d);
     playScan(nodes, d);
     var s = marketSession();
     if (!s.open) addLog('hold', 'SYS', '관찰', '장외 시간 — 가상 원장 스냅샷 기준(' + cycAt + ') · 실주문 0건');
+  }
+
+  /* ── 동적 수급 배지·칩 (스냅샷 dynamic_summary 기준 · 정직 표기) ── */
+  function renderDyn(d) {
+    var badge = byId('rdrDynBadge'), chips = byId('rdrDynChips');
+    var ds = (d && d.dynamic) || null;
+    var total = (d && d.scanTotal) || 0;
+    if (badge) {
+      if (!ds) badge.innerHTML = total ? ('📊 <b>스캔 ' + esc(total) + '종목</b> · 준실시간(30분 Actions 기준)') : '';
+      else {
+        var ss = ds.sources_status || {};
+        var fb = ((ss.kr || 'fallback') !== 'ok' || (ss.us || 'fallback') !== 'ok') ? (' · ⚠ 폴백 KR ' + esc(ss.kr || 'fallback') + ' / US ' + esc(ss.us || 'fallback')) : '';
+        badge.innerHTML = '📊 <b>스캔 ' + esc(total || (ds.base_count || 100) + (ds.dynamic_kr || 0) + (ds.dynamic_us || 0)) + '종목</b> (고정 ' + esc(ds.base_count || 100) + ' + 동적 수급 KR ' + esc(ds.dynamic_kr || 0) + ' · US ' + esc(ds.dynamic_us || 0) + ') · <b>준실시간(30분 Actions 기준)</b>' + fb +
+          '<br>무료 공개 시세 기반 준실시간 · 초단위 실체결은 PC 전용 KIS OpenAPI 필요 · 투자 권유 아님 · 점검용 모의 매매';
+      }
+    }
+    if (chips) {
+      var list = (ds && ds.dynamic_symbols) || [];
+      if (!list.length) chips.innerHTML = '';
+      else chips.innerHTML = '<span class="rdr-chip" style="cursor:default;border-color:var(--amber);color:var(--amber-2)">오늘 동적 편입 ' + list.length + '종목</span>' +
+        list.map(function (x) {
+          return '<span class="rdr-chip" style="cursor:default">' + (x.market === 'US' ? '🇺🇸' : '🇰🇷') + ' ' + esc(x.name || x.symbol) + ' <i>' + esc(x.flow_tag || '') + (x.flow_rank ? ' #' + esc(x.flow_rank) : '') + '</i></span>';
+        }).join('');
+    }
   }
 
   function fmtPx(v, market) {

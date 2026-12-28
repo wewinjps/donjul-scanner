@@ -50,10 +50,18 @@
     capital_krw: 10000000,        // 시작 자본금(원)
     order_mode: 'equal',          // equal(자동 균등) | amount(1회 매수 금액) | pct(자본 대비 %)
     order_amount_krw: 1000000,    // 1회 매수 금액(원) — order_mode='amount'
-    order_pct: 10                 // 1회 매수 비중(%) — order_mode='pct'
+    order_pct: 10,                // 1회 매수 비중(%) — order_mode='pct'
+    strategy_mode: 'scalp_flow'   // scalp_flow(⚡ 단타 수급 우선 · 기본) | balanced(기존 균형)
   };
+  var STRATEGY_MODES = ['scalp_flow', 'balanced'];
+  function normStrategySettings(s) {
+    if (!s) return s;
+    s.strategy_mode = (STRATEGY_MODES.indexOf(s.strategy_mode) >= 0) ? s.strategy_mode : 'scalp_flow';
+    return s;
+  }
   function normMoneySettings(s) {
     if (!s) return s;
+    normStrategySettings(s);
     var cap = num(s.capital_krw);
     s.capital_krw = (cap != null && cap > 0) ? Math.min(1000000000000, Math.round(cap)) : 10000000;
     s.order_mode = (s.order_mode === 'amount' || s.order_mode === 'pct') ? s.order_mode : 'equal';
@@ -596,7 +604,8 @@
     }
     return Number(led.capital_krw) || CAPITAL_KRW;
   }
-  function scanScore(q, ind) {
+  function scanScore(q, ind, strategyMode) {
+    if (strategyMode === 'scalp_flow') return scanScoreScalpFlow(q, ind);
     var sc = 0;
     sc += cap(ind.changePct, -15, 15) * 0.8;
     sc += cap(ind.ret5, -20, 20) * 0.55;
@@ -604,6 +613,29 @@
     sc += (ind.sma20 && ind.price >= ind.sma20) ? 8 : -5;
     sc += (ind.sma20 && ind.sma60 && ind.sma20 >= ind.sma60) ? 5 : -3;
     sc -= cap(ind.vol_pct - 25, 0, 60) * 0.25;
+    return Math.round(sc * 100) / 100;
+  }
+  /* ⚡ 단타 수급 우선 점수 — FLOW(거래량 배수·일변동성·당일 등락률) 비중 확대
+     + 동적 수급 편입(source=dynamic_kr|dynamic_us · 매 회차 거래대금/거래량/상승률 TOP) +15 가산
+     + 과열(당일 +12%·RSI 78·20일선 +25% 이격)은 정렬 상한 25점 → 7역할 RISK 보류 유지 + 비과열 수급주가 TOP 6 로
+     (radar_runner.py scan_score_scalp_flow 와 동일 공식) */
+  function scanScoreScalpFlow(q, ind) {
+    var sc = 0;
+    var chg = ind.changePct;
+    var vr = ind.vol_ratio || 1;
+    sc += cap(chg, -15, 15) * 1.10;
+    sc += cap(ind.ret5, -20, 20) * 0.30;
+    sc += cap(ind.ret20, -40, 40) * 0.12;
+    sc += (ind.sma20 && ind.price >= ind.sma20) ? 6 : -6;
+    sc += (ind.sma20 && ind.sma60 && ind.sma20 >= ind.sma60) ? 3 : -3;
+    sc += cap((vr - 1) * 14, -14, 42);
+    sc += cap(chg, -12, 12) * 1.25;
+    sc += cap(ind.vol_of_day || 0, 0, 12) * 0.9;
+    if (chg > 0 && vr >= 1.5) sc += 10;
+    sc -= cap(ind.vol_pct - 25, 0, 60) * 0.08;
+    var src = String((q && q.source) || '');
+    if (src === 'dynamic_kr' || src === 'dynamic_us') sc += 15;
+    if (ind.overheated) sc = Math.min(sc, 25);
     return Math.round(sc * 100) / 100;
   }
   function kindOf(q, ind) {
@@ -620,6 +652,8 @@
     var upper = Number(settings.upper_pct), lower = Number(settings.lower_pct), trail = Number(settings.trail_pct);
     var maxPick = Math.max(1, Number(settings.candidate_count) || 6);
     var scope = String(settings.market_scope || 'ALL').toUpperCase();
+    var strategyMode = (settings.strategy_mode === 'balanced') ? 'balanced' : 'scalp_flow';
+    settings.strategy_mode = strategyMode;
     var fx = Number(snapshot.fx_usdkrw) || Number(led.fx_usdkrw) || 1400;
     led.fx_usdkrw = Math.round(fx * 100) / 100;
 
@@ -727,7 +761,7 @@
       if (scope === 'KR' && q.market !== 'KR') return;
       if (scope === 'US' && q.market !== 'US') return;
       var ind = indBySym[q.symbol]; if (!ind) return;
-      scopeQuotes.push({ q: q, ind: ind, score: scanScore(q, ind) });
+      scopeQuotes.push({ q: q, ind: ind, score: scanScore(q, ind, strategyMode) });
     });
     scopeQuotes.sort(function (a, b) { return b.score - a.score; });
     var picked = scopeQuotes.slice(0, maxPick);
@@ -768,7 +802,9 @@
         action: action, actionLabel: actionLabel, reason: reason,
         roles: [rMacro, rChart, rFlow, rTm, rRisk],
         timemachine: tm, entryGuide: buildEntryGuide(ind, upper, lower),
-        rsi14: r4(ind.rsi14), sma20: r2(ind.sma20), ret5: r2(ind.ret5), ret20: r2(ind.ret20)
+        rsi14: r4(ind.rsi14), sma20: r2(ind.sma20), ret5: r2(ind.ret5), ret20: r2(ind.ret20),
+        source: q.source || 'core', flowTag: q.flow_tag || null, flowRank: q.flow_rank != null ? q.flow_rank : null,
+        volRatio: r2(ind.vol_ratio)
       };
 
       // 5) 가상 진입
@@ -867,6 +903,9 @@
       entered: focus ? focus.entered : false, overheated: focus ? focus.overheated : false,
       action: focus ? focus.action : 'watch', actionLabel: focus ? focus.actionLabel : '관찰',
       reason: focus ? focus.reason : '', scanCount: scopeQuotes.length, candidateCount: candidates.length,
+      strategyMode: strategyMode,
+      source: focus ? focus.source : null, flowTag: focus ? focus.flowTag : null,
+      volRatio: focus ? focus.volRatio : null,
       focus: focus
     };
     led.word_audit = wa;
@@ -877,6 +916,7 @@
     var rec = {
       run: runNo, at: shortAt(at), source: source || 'pc-browser', status: 'ok', data_freshness: fresh,
       scanCount: scopeQuotes.length, candidates: candidates.length,
+      strategy: strategyMode,
       entered: opened.length, exited: autoClosed.length,
       equityKrw: pf.equityKrw, pnlPct: pf.netPnlPct,
       focus: focus ? { symbol: focus.symbol, name: focus.name, verdict: focus.verdict } : null
@@ -1088,7 +1128,9 @@
   function applySettingsToLedger(led, s) {
     led.settings = led.settings || clone(DEFAULT_SETTINGS);
     syncIntervalMinutes(s);
+    normStrategySettings(s);
     Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (s[k] != null) led.settings[k] = s[k]; });
+    led.settings.strategy_mode = (STRATEGY_MODES.indexOf(led.settings.strategy_mode) >= 0) ? led.settings.strategy_mode : 'scalp_flow';
     led.portfolio = led.portfolio || {};
     led.portfolio.maxPositions = Number(s.candidate_count) || 6;
     return led;
@@ -1119,6 +1161,8 @@
     ROLE_META: ROLE_META, KEYS: KEYS, SERVER_URLS: SERVER_URLS, FORBIDDEN_WORDS: FORBIDDEN_WORDS,
     num: num, r2: r2, r4: r4, isoNow: isoNow, todayKst: todayKst, dayNumberSinceStart: dayNumberSinceStart,
     clone: clone, indicators: indicators, timemachine: timemachine, computeMdd: computeMdd,
+    scanScore: scanScore, scanScoreScalpFlow: scanScoreScalpFlow, STRATEGY_MODES: STRATEGY_MODES,
+    normStrategySettings: normStrategySettings,
     refreshPortfolio: refreshPortfolio, freshLedger: freshLedger, normalizeLedger: normalizeLedger,
     runCycle: runCycle, lsGet: lsGet, lsSet: lsSet, loadLocalLedger: loadLocalLedger,
     saveLocalLedger: saveLocalLedger, loadSettings: loadSettings, saveSettings: saveSettings,

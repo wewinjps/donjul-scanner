@@ -3571,8 +3571,9 @@
       var roles = (c.roles || []).map(function (r) {
         return esc(r.id) + ' ' + (r.state === 'red' ? '빨강' : r.state === 'blue' ? '파랑' : '중립');
       }).join(' · ');
+      var isFlow = (c.source === 'dynamic_kr' || c.source === 'dynamic_us');
       return '<article class="pt-cand' + (c.entered ? ' entered' : '') + '">' +
-        '<div class="pt-cand-top">' + ptKindBadge(c.kind) +
+        '<div class="pt-cand-top">' + (isFlow ? '<span class="tm-chip" style="color:#1a1204;background:linear-gradient(180deg,#ffd166,#f7a81b);border-color:#ffd166;font-weight:900">🔥 수급TOP' + (c.flowTag ? ' · ' + esc(c.flowTag) : '') + (c.flowRank ? ' #' + esc(c.flowRank) : '') + '</span>' : '') + ptKindBadge(c.kind) +
           '<span class="pt-cand-name">' + esc(c.name || '') + '</span>' +
           '<span class="pt-cand-sub">' + esc(c.symbol || '') + ' · ' + (mk === 'US' ? '미국' : '한국') + '</span>' +
           '<span class="pt-cand-chg" style="color:' + cc + '">' + ptPct(chg, 2) + '</span>' +
@@ -3582,6 +3583,7 @@
           '<span class="tm-chip" style="color:' + vc + ';border-color:' + vc + '55">7역할 ' + esc(c.colorLabel || '중립') + ' · ' + ptNum(c.consensusScore, 1) + '</span>' +
           '<span>빨강 ' + ((c.votes || {}).red || 0) + ' · 파랑 ' + ((c.votes || {}).blue || 0) + ' · 중립 ' + ((c.votes || {}).gray || 0) + '</span>' +
           (c.scanScore != null ? '<span>스캔 점수 ' + ptNum(c.scanScore, 1) + '</span>' : '') +
+          (c.volRatio != null ? '<span>거래량 배수 <b>' + ptNum(c.volRatio, 2) + 'x</b></span>' : '') +
           (c.eligible ? '<span style="color:var(--amber);font-weight:800">가상 진입 조건 충족</span>' : '') +
         '</div>' +
         '<div class="pt-tm-bar"><i class="up" style="width:' + wUp.toFixed(1) + '%"></i><i class="down" style="width:' + (100 - wUp).toFixed(1) + '%"></i></div>' +
@@ -3617,7 +3619,7 @@
       var mkTx = function (m) { return m === 'KR' ? '한국장' : (m === 'US' ? '미국장' : '전체(KR+US)'); };
 
       var html = '<div class="pt-cycle-cards">' +
-        '<div class="tm-card"><em>① 이번 스캔 종목 수</em><b>' + ptNum(cyc.scanCount, 0) + '</b><small>' + esc(mkTx(cyc.market || 'ALL')) + ' 후보 풀 · 선별 후보 ' + cands.length + '종목</small></div>' +
+        '<div class="tm-card"><em>① 이번 스캔 종목 수</em><b>' + ptNum(cyc.scanCount, 0) + '</b><small>' + esc(mkTx(cyc.market || 'ALL')) + ' 후보 풀' + (d.dynamic ? (' · 고정 ' + ptNum(d.dynamic.base_count || 100, 0) + ' + 동적 수급 KR ' + ptNum(d.dynamic.dynamic_kr || 0, 0) + '·US ' + ptNum(d.dynamic.dynamic_us || 0, 0)) : '') + ' · 선별 후보 ' + cands.length + '종목 · ' + ((d.strategyMode === 'balanced') ? '균형' : '⚡ 단타 수급 우선') + '</small></div>' +
         '<div class="tm-card"><em>선별 후보</em><b>' + cands.length + '종목</b><small>🔥 당일 급등 ' + (kc['당일 급등'] != null ? kc['당일 급등'] : surges.length) + ' · 📈 우상향 추세 ' + (kc['우상향 추세'] != null ? kc['우상향 추세'] : trends.length) + '</small></div>' +
         '<div class="tm-card"><em>자동 가상 진입</em><b>' + (cyc.autoOpenedCount != null ? cyc.autoOpenedCount : opened.length) + '건</b><small>' + ptWon(cyc.enteredKrw || 0) + ' · 보유 ' + positions.length + ' / ' + (pf.maxPositions || 5) + '종목</small></div>' +
         '<div class="tm-card"><em>자동 가상 정리</em><b>' + (cyc.autoClosedCount != null ? cyc.autoClosedCount : closed.length) + '건</b><small>상단 목표 도달 · 하단 기준 도달 · 고점 대비 추적 정리</small></div>' +

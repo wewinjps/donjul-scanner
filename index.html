@@ -443,6 +443,13 @@
                   <option value="KR">🇰🇷 한국장</option>
                   <option value="US">🇺🇸 미국장</option>
                 </select></label>
+              <div class="tm-f tm-f-sm"><span>전략 모드 <b id="ptStrategyHint">⚡ 단타 수급 우선</b></span>
+                <div class="sa-presets" id="ptStrategyBtns" role="group" aria-label="전략 모드 선택" style="margin-top:0">
+                  <button type="button" class="sa-preset on" data-strategy="scalp_flow">⚡ 단타 수급 우선</button>
+                  <button type="button" class="sa-preset" data-strategy="balanced">균형</button>
+                </div>
+                <input type="hidden" id="ptStrategy" value="scalp_flow">
+              </div>
               <label class="tm-f tm-f-sm"><span>상단 목표 %</span><input class="input" id="ptTopPct" type="number" step="0.5" min="1" max="30" value="5" inputmode="decimal"></label>
               <label class="tm-f tm-f-sm"><span>하단 기준 %</span><input class="input" id="ptStopPct" type="number" step="0.5" min="-30" max="-1" value="-5" inputmode="decimal"></label>
               <label class="tm-f tm-f-sm"><span>추적 정리 %</span><input class="input" id="ptTrailPct" type="number" step="0.5" min="0.5" max="20" value="3" inputmode="decimal"></label>
@@ -450,6 +457,11 @@
               <label class="tm-f tm-f-sm sa-f"><span>가동 횟수 <b>N회 버튼 숫자</b></span><input class="input" id="saRuns" type="number" step="1" min="0" max="9999" value="0" inputmode="numeric" aria-label="가동 횟수 (0=24시간 무한)"></label>
               <label class="tm-f tm-f-sm sa-f"><span>실행 간격(초) <b id="saIntHint">5분</b></span><input class="input" id="saInterval" type="number" step="1" min="2" max="21600" value="300" inputmode="numeric" aria-label="실행 간격(초)"></label>
               <button class="btn gold pt-auto-btn" id="ptAutoRun" type="button">⚡ 지금 1회 스캔 + 자동 정리 실행</button>
+            </div>
+            <div class="sa-presets" id="ptStrategyPresets" role="group" aria-label="단타·균형 목표/기준/추적 프리셋" style="margin-top:6px">
+              <span class="sa-presets-k">전략 프리셋</span>
+              <button type="button" class="sa-preset" data-upper="2.5" data-lower="-2" data-trail="1.5">⚡ 단타 (+2.5% / -2% / 추적 1.5%)</button>
+              <button type="button" class="sa-preset" data-upper="5" data-lower="-5" data-trail="3">균형 (+5% / -5% / 추적 3%)</button>
             </div>
           </div>
           <!-- ═══ ⚙️ 독립 24시간 레이더 관제 (2026-12-28) — donjul-radar-engine 전용 · donjul-api 호출 0회 · 리셋 0건 ═══ -->
@@ -576,6 +588,8 @@
             <div class="rdr-stagewrap">
               <div class="rdr-stage" id="rdrStage" role="img" aria-label="7역할 AI 원형 레이더 — 스캔·통과·차단·관찰·합의"></div>
               <div class="rdr-cap" id="rdrCap">레이더 준비 중 — 모의투자 현황을 불러오면 7역할이 스캔을 시작합니다.</div>
+              <div class="rdr-cap" id="rdrDynBadge" style="margin-top:4px"></div>
+              <div class="rdr-badges" id="rdrDynChips" style="margin-top:4px;justify-content:center;margin-left:0;gap:4px"></div>
             </div>
             <div class="rdr-panel rdr-pos" id="rdrPos">
               <div class="rdr-panel-h"><b>📈 가상 포지션 요약</b><span id="rdrPosSub">가상 1,000만 원 · 실주문 0건 · 점검용</span></div>
@@ -1001,15 +1015,15 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.10.3"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar.js?v=3.11.1"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar_core.js?v=1.1.3"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.10.4"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar.js?v=3.11.2"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar_core.js?v=1.1.4"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar_sync.js?v=1.0.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.3"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.4"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.10"></scr' + 'ipt>');
 })();
 </script>
-<script src="pwa-update.js?v=20261228f" data-pwa="update" defer></script>
+<script src="pwa-update.js?v=20261228g" data-pwa="update" defer></script>
 <script src="js/admin-entry.js?v=20261227a"></script>
 </body>
 </html>

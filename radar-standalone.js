@@ -90,7 +90,11 @@
     s.order_mode = (om === 'amount' || om === 'pct') ? om : 'equal';
     s.order_amount_krw = (isFinite(amt) && amt > 0) ? Math.min(1000000000000, Math.round(amt)) : 1000000;
     s.order_pct = (isFinite(op) && op > 0) ? Math.min(100, Math.round(op * 100) / 100) : 10;
-    return C.syncIntervalMinutes(s);
+    s.strategy_mode = (($('ptStrategy') || {}).value === 'balanced') ? 'balanced' : 'scalp_flow';
+    return C.syncIntervalMinutes(C.normMoneySettings(s));
+  }
+  function strategyModeText(s) {
+    return (s && s.strategy_mode === 'balanced') ? '균형' : '⚡ 단타 수급 우선';
   }
   function applySettingsToInputs(s) {
     if ($('saRuns')) $('saRuns').value = s.target_runs;
@@ -104,6 +108,7 @@
     if ($('saOrderMode')) $('saOrderMode').value = s.order_mode || 'equal';
     if ($('saOrderAmount')) $('saOrderAmount').value = s.order_amount_krw != null ? s.order_amount_krw : 1000000;
     if ($('saOrderPct')) $('saOrderPct').value = s.order_pct != null ? s.order_pct : 10;
+    if ($('ptStrategy')) $('ptStrategy').value = (s.strategy_mode === 'balanced') ? 'balanced' : 'scalp_flow';
     renderPresets();
   }
   function renderPresets() {
@@ -116,6 +121,16 @@
     document.querySelectorAll('#saCapPresets [data-krw]').forEach(function (b) {
       b.classList.toggle('on', Number(b.getAttribute('data-krw')) === capCur);
     });
+    var stratCur = ($('ptStrategy') || {}).value === 'balanced' ? 'balanced' : 'scalp_flow';
+    document.querySelectorAll('#ptStrategyBtns [data-strategy]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-strategy') === stratCur);
+    });
+    var upCur = Number(($('ptTopPct') || {}).value), loCur = Number(($('ptStopPct') || {}).value), trCur = Number(($('ptTrailPct') || {}).value);
+    document.querySelectorAll('#ptStrategyPresets [data-upper]').forEach(function (b) {
+      b.classList.toggle('on', Math.abs(Number(b.getAttribute('data-upper')) - upCur) < 1e-9 &&
+        Math.abs(Number(b.getAttribute('data-lower')) - loCur) < 1e-9 && Math.abs(Number(b.getAttribute('data-trail')) - trCur) < 1e-9);
+    });
+    if ($('ptStrategyHint')) $('ptStrategyHint').textContent = strategyModeText({ strategy_mode: stratCur }) + ' · FLOW(거래량 배수·일변동성·당일 등락률) 비중 확대' + (stratCur === 'scalp_flow' ? ' + 🔥 수급TOP +15점' : '');
     renderCapNote();
   }
   function renderCapNote() {
@@ -335,11 +350,16 @@
       };
     });
     var settings = led.settings || {};
+    var dynSummary = (S.snapshot && S.snapshot.dynamic_summary) || null;
     return {
       ok: true,
+      dynamic: dynSummary,
+      scanTotal: (S.snapshot && S.snapshot.quotes && S.snapshot.quotes.length) || 0,
+      strategyMode: (settings.strategy_mode === 'balanced') ? 'balanced' : 'scalp_flow',
       lastCycle: {
         at: lr.at || led.last_run_at || '–',
         market: settings.market_scope || 'ALL',
+        strategyMode: (settings.strategy_mode === 'balanced') ? 'balanced' : 'scalp_flow',
         scanCount: lr.scanCount != null ? lr.scanCount : (lastRec ? lastRec.scanCount : 0),
         candidates: cands, surge_candidates: surges, trend_candidates: trends,
         autoClosed: [], autoOpened: [],
@@ -413,7 +433,7 @@
         var q = (snap.quotes || []).filter(function (x) {
           return String(x.code || '').toUpperCase() === want || String(x.symbol || '').toUpperCase().indexOf(want) === 0 || String(x.symbol || '').toUpperCase() === want;
         })[0];
-        if (!q) return { ok: false, error: '독립 스냅샷(한국·미국 대표 44종목)에 없는 종목입니다: ' + onlySymbol };
+        if (!q) return { ok: false, error: '독립 스냅샷(코어 100종목 KR 50 + US 50 · 동적 수급 최대 20종목)에 없는 종목입니다: ' + onlySymbol };
         snap = C.clone(snap); snap.quotes = [q];
       }
       var rec = C.runCycle(S.ledger, snap, trigger === 'auto' ? 'app-auto' : (onlySymbol ? 'app-symbol' : 'app-manual'));
@@ -549,7 +569,9 @@
       var age = S.snapshotFetchedAt ? Math.max(0, Math.round((Date.now() - S.snapshotFetchedAt) / 1000)) : null;
       var bo = 0; try { bo = C.backoffRemainSec(); } catch (eB) {}
       var boTx = bo > 0 ? (' · ⏳ 429 백오프 ' + bo + '초') : '';
-      $('saSnap').textContent = (S.snapshot && S.snapshot.at ? ('시세 스냅샷 ' + mmddhhmm(S.snapshot.at) + ' · ' + (S.snapshot.data_freshness || '') + (age != null ? ' · 캐시 ' + age + '초' : '')) : '시세 스냅샷 –') + boTx;
+      var dsP = (S.snapshot && S.snapshot.dynamic_summary) || null;
+      var dynTx = dsP ? (' · 스캔 ' + ((S.snapshot.quotes || []).length) + '종목(고정 ' + (dsP.base_count || 100) + ' + 동적 KR ' + (dsP.dynamic_kr || 0) + '·US ' + (dsP.dynamic_us || 0) + ' · 준실시간 30분)') : '';
+      $('saSnap').textContent = (S.snapshot && S.snapshot.at ? ('시세 스냅샷 ' + mmddhhmm(S.snapshot.at) + ' · ' + (S.snapshot.data_freshness || '') + (age != null ? ' · 캐시 ' + age + '초' : '')) : '시세 스냅샷 –') + dynTx + boTx;
     }
     renderCapNote();
     if ($('saSrc')) {
@@ -717,6 +739,25 @@
         var ledCap = S.ledger ? Math.round(Number(S.ledger.capital_krw) || 0) : 0;
         toast(ledCap === krw ? ('💰 시작 자본금 ' + won(krw) + ' (' + capKo(krw) + ') 선택 — 저장 완료')
           : ('💰 ' + capKo(krw) + ' 입력됨 — 바로 아래 [💰 ' + capKo(krw) + ' 반영하기]를 누르면 기존 기록을 보존한 채 차액만 반영, [🔄 초기화·새로 시작]은 0회 새 원장으로 시작합니다'));
+      });
+    });
+    document.querySelectorAll('#ptStrategyBtns [data-strategy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var mode = b.getAttribute('data-strategy') === 'balanced' ? 'balanced' : 'scalp_flow';
+        if ($('ptStrategy')) $('ptStrategy').value = mode;
+        onSettingsChanged();
+        toast(mode === 'scalp_flow'
+          ? '⚡ 단타 수급 우선 모드 — FLOW 비중 확대 + 🔥 수급TOP +15점 · 과열 종목은 정렬 상한 25점(RISK 보류 유지)'
+          : '균형 모드 — 기존 점수 가중치 그대로');
+      });
+    });
+    document.querySelectorAll('#ptStrategyPresets [data-upper]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if ($('ptTopPct')) $('ptTopPct').value = b.getAttribute('data-upper');
+        if ($('ptStopPct')) $('ptStopPct').value = b.getAttribute('data-lower');
+        if ($('ptTrailPct')) $('ptTrailPct').value = b.getAttribute('data-trail');
+        onSettingsChanged();
+        toast('🎯 상단 ' + b.getAttribute('data-upper') + '% / 하단 ' + b.getAttribute('data-lower') + '% / 추적 ' + b.getAttribute('data-trail') + '% 적용 — 저장 완료');
       });
     });
     if ($('saApplyCapital')) $('saApplyCapital').addEventListener('click', applyCapitalNow);
