@@ -539,6 +539,14 @@
 
   /* ── OS 관제(공개) — 신선도 / 모드 ───────────────────────────────────────── */
   function fetchOs() {
+    /* 2026-12-28 — 독립 24시간 엔진 모드: 기존 OS 관제 API 호출 0회(완전 분리). 독립 원장의 신선도를 그대로 표시. */
+    if (typeof window !== 'undefined' && window.DJS_STANDALONE && window.DJR_CORE) {
+      var l = null;
+      try { l = JSON.parse(localStorage.getItem(window.DJR_CORE.KEYS.LEDGER) || 'null'); } catch (e) {}
+      setFresh((l && l.data_freshness) || 'SNAPSHOT', '독립 엔진 · 기존 서버 호출 0회');
+      setShadow('shadow');
+      return;
+    }
     var p;
     try {
       p = fetch('api/os/control-tower?rdr=' + Date.now(), { headers: { 'Accept': 'application/json', 'Cache-Control': 'no-store' } });

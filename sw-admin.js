@@ -8,7 +8,7 @@
    · self-destruct 하지 않는다(설치 상태 유지).
    · sw.js(일반용)는 그대로 자체 해제형으로 남는다.
 */
-var SW_ADMIN_VERSION = 'donjul-admin-20261228a';
+var SW_ADMIN_VERSION = 'donjul-admin-20261228b';
 
 self.addEventListener('install', function () {
   self.skipWaiting();
