@@ -425,6 +425,7 @@
           <div class="row wrap" style="gap:6px">
             <span class="chip amber">⚡ 원클릭 자동 스캔·자동 정리 + 🤖 7역할 모의 트레이딩 팀</span>
             <span class="xs dim">가상 1,000만 원 · 주문 0건 · 계좌 연동 0건 · 빨강 상승 우위 / 파랑 하락 우위 / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님)</span>
+            <span class="sa-badge ok">독립 엔진 · 기존 앱 영향 0% · 실돈 0원 · 출금 0건</span>
             <span class="dk-k desk-tag" style="margin-left:auto">ADMIN ONLY</span>
           </div>
           <div class="pt-auto-box">
@@ -446,8 +447,76 @@
               <label class="tm-f tm-f-sm"><span>하단 기준 %</span><input class="input" id="ptStopPct" type="number" step="0.5" min="-30" max="-1" value="-5" inputmode="decimal"></label>
               <label class="tm-f tm-f-sm"><span>추적 정리 %</span><input class="input" id="ptTrailPct" type="number" step="0.5" min="0.5" max="20" value="3" inputmode="decimal"></label>
               <label class="tm-f tm-f-sm"><span>후보 수</span><input class="input" id="ptMaxPick" type="number" step="1" min="1" max="10" value="6" inputmode="numeric"></label>
-              <button class="btn gold pt-auto-btn" id="ptAutoRun" type="button">⚡ 전체 시장 자동 스캔 + 자동 정리 실행</button>
+              <label class="tm-f tm-f-sm sa-f"><span>가동 횟수 <b>N회 버튼 숫자</b></span><input class="input" id="saRuns" type="number" step="1" min="0" max="9999" value="0" inputmode="numeric" aria-label="가동 횟수 (0=24시간 무한)"></label>
+              <label class="tm-f tm-f-sm sa-f"><span>실행 간격(초) <b id="saIntHint">5분</b></span><input class="input" id="saInterval" type="number" step="1" min="2" max="21600" value="300" inputmode="numeric" aria-label="실행 간격(초)"></label>
+              <button class="btn gold pt-auto-btn" id="ptAutoRun" type="button">⚡ 지금 1회 스캔 + 자동 정리 실행</button>
             </div>
+          </div>
+          <!-- ═══ ⚙️ 독립 24시간 레이더 관제 (2026-12-28) — donjul-radar-engine 전용 · donjul-api 호출 0회 · 리셋 0건 ═══ -->
+          <div class="sa-box" id="saPanel">
+            <div class="sa-head">
+              <span class="sa-badge ok">독립 엔진</span>
+              <span class="sa-badge ok">기존 앱 영향 0%</span>
+              <span class="sa-badge safe">실돈 0원 · 출금 0건</span>
+              <span class="sa-badge" id="saFresh">신선도 –</span>
+              <span class="sa-badge" id="saBeat">하트비트 –</span>
+            </div>
+            <div class="sa-presets" id="saPresets" role="group" aria-label="실행 간격 빠른 프리셋">
+              <span class="sa-presets-k">빠른 간격</span>
+              <button type="button" class="sa-preset" data-sec="3">즉시(3초)</button>
+              <button type="button" class="sa-preset" data-sec="10">10초</button>
+              <button type="button" class="sa-preset" data-sec="30">30초</button>
+              <button type="button" class="sa-preset" data-sec="60">1분</button>
+              <button type="button" class="sa-preset" data-sec="300">5분</button>
+              <button type="button" class="sa-preset" data-sec="1800">30분</button>
+            </div>
+            <div class="sa-btns">
+              <button class="btn gold sa-start" id="saStartBtn" type="button">🟢 24시간 상시 가동</button>
+              <button class="btn gold sa-burst" id="saBurstBtn" type="button">🔁 N회 연속 가동</button>
+              <button class="btn ghost sa-pause" id="saPauseBtn" type="button">⏸ 일시정지</button>
+            </div>
+            <div class="sa-money">
+              <div class="sa-money-grid">
+                <label class="tm-f tm-f-sm"><span>시작 자본금(원)</span><input class="input" id="saCapital" type="number" min="100000" step="100000" value="10000000" inputmode="numeric" aria-label="시작 자본금(원)"></label>
+                <label class="tm-f tm-f-sm"><span>1회 매수 방식</span>
+                  <select class="input" id="saOrderMode" aria-label="1회 매수 방식">
+                    <option value="equal">자동 균등 (자본÷후보수)</option>
+                    <option value="amount">1회 매수 금액(원)</option>
+                    <option value="pct">자본 대비 %</option>
+                  </select></label>
+                <label class="tm-f tm-f-sm"><span>1회 매수 금액(원)</span><input class="input" id="saOrderAmount" type="number" min="1000" step="10000" value="1000000" inputmode="numeric" aria-label="1회 매수 금액(원)"></label>
+                <label class="tm-f tm-f-sm"><span>1회 매수 비중(%)</span><input class="input" id="saOrderPct" type="number" min="0.1" max="100" step="0.5" value="10" inputmode="decimal" aria-label="1회 매수 비중(%)"></label>
+              </div>
+              <div class="sa-presets" id="saCapPresets" role="group" aria-label="시작 자본금 빠른 프리셋">
+                <span class="sa-presets-k">빠른 자본금</span>
+                <button type="button" class="sa-preset" data-krw="1000000">100만</button>
+                <button type="button" class="sa-preset" data-krw="5000000">500만</button>
+                <button type="button" class="sa-preset" data-krw="10000000">1,000만</button>
+                <button type="button" class="sa-preset" data-krw="30000000">3,000만</button>
+                <button type="button" class="sa-preset" data-krw="100000000">1억</button>
+                <button type="button" class="sa-preset sa-preset-apply" id="saApplyCapital">💰 자본금 반영 (차액만)</button>
+              </div>
+              <div class="sa-row dim"><span id="saCapNote">원장 시작 자본 –</span><span id="saCapUsage">저장 용량 – KB / 5,000 KB</span></div>
+            </div>
+            <div class="sa-prog">
+              <div class="sa-bar"><i id="saBar"></i></div>
+              <div class="sa-row"><span id="saCount">⏸ 정지 · 누적 0회</span><span id="saNext">다음까지 –</span></div>
+              <div class="sa-row dim"><span id="saDay">가동 1일차 (30일 성과 추적 중)</span><span id="saState">가동 상태: 정지</span></div>
+              <div class="sa-row dim"><span id="saSnap">시세 스냅샷 –</span><span id="saSrc">독립 원장 –</span></div>
+            </div>
+            <div class="sa-perf" id="saPerf"></div>
+            <div class="sa-tools">
+              <button class="btn ghost sm" id="saBackup" type="button">⬇ JSON 백업</button>
+              <button class="btn ghost sm" id="saCsv" type="button">⬇ 거래 CSV</button>
+              <button class="btn ghost sm" id="saRestore" type="button">⬆ JSON 복원</button>
+              <input type="file" id="saFile" accept=".json,application/json" hidden>
+              <button class="btn ghost sm sa-danger" id="saReset" type="button">🗑 원장 초기화 (2중 확인)</button>
+            </div>
+            <a class="sa-home" id="saHomeBtn" href="https://wewinjps.github.io/donjul-radar-engine/" target="_blank" rel="noopener">
+              <span class="sa-home-ico">🖥️</span>
+              <span class="sa-home-tx"><b>PC 24시간 독립 홈피 열기</b><small>원형 레이더 · 30일 자산곡선 · 보유/체결 한 화면 · PC에서 24시간 상시 가동 · 기존 앱 영향 0% · 실돈 0원</small></span>
+              <span class="sa-home-arrow">→</span>
+            </a>
           </div>
           <details class="pt-manual">
             <summary>보조 · 종목 하나만 직접 입력해 7역할 모의 라운드 실행</summary>
@@ -905,12 +974,14 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.10.1"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="radar.js?v=3.10.0"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="admin-room.js?v=3.9.9"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.10.2"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar.js?v=3.11.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar_core.js?v=1.0.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="radar-standalone.js?v=1.0.0"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="admin-room.js?v=3.9.10"></scr' + 'ipt>');
 })();
 </script>
-<script src="pwa-update.js?v=20261222c" data-pwa="update" defer></script>
+<script src="pwa-update.js?v=20261228a" data-pwa="update" defer></script>
 <script src="js/admin-entry.js?v=20261227a"></script>
 </body>
 </html>

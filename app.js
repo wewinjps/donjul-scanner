@@ -3484,69 +3484,51 @@
       if (t) h['X-Desk-Token'] = t;
       return h;
     }
+    /* 2026-12-28 — 모의투자·레이더를 독립 24시간 엔진(donjul-radar-engine) 전용으로 전환.
+       donjul-api 호출 0회 · localStorage(donjul_radar_ledger_v2) 영구 보존 · 리셋 0건. */
     function ptLoad() {
       if (!hasAdmin() || PT.busy) return;
-      token().then(function (t) {
-        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
-        return fetch(withDev('api/desk/paper-trade'), { method: 'GET', headers: ptHeaders(t), cache: 'no-store' })
-          .then(function (r) { return r.json(); });
-      }).then(function (d) {
-        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; try { if (window.DJS_RADAR) window.DJS_RADAR.ingest({ ok: false, adminOnly: true }, 'status'); } catch (e0) {} return; }
-        if (!(d && d.ok)) { try { if (window.DJS_RADAR) window.DJS_RADAR.ingest(d || { ok: false }, 'status'); } catch (e0) {} }
-        if (d && d.ok) {
+      if (window.DJS_STANDALONE && window.DJS_STANDALONE.isReady()) {
+        PT.busy = true;
+        window.DJS_STANDALONE.loadInitial().then(function (d) {
+          PT.busy = false;
           PT.loaded = true;
           var cur = ptEl('ptSymbol');
           if (cur && !cur.value) cur.value = D.sym || (D.data && D.data.symbol) || (S.report && S.report.symbol) || '';
-          if (d.lastCycle) {
-            ptAutoRender({ ok: true, lastCycle: d.lastCycle, portfolio: d.portfolio, positions: d.positions,
-              records: d.records, recentRounds: d.recentRounds, legal: d.legal, word_audit: d.word_audit });
-          } else {
-            ptRender(d);
-          }
-        }
-      }).catch(function () { try { if (window.DJS_RADAR) window.DJS_RADAR.ingest({ ok: false, error: '네트워크 오류' }, 'status'); } catch (e0) {} });
+          ptAutoRender(d);
+        }).catch(function (e) {
+          PT.busy = false;
+          ptAutoRender({ ok: false, error: (e && e.message) || '독립 원장을 불러오지 못했습니다.' });
+        });
+        return;
+      }
+      ptAutoRender({ ok: false, error: '독립 레이더 엔진(radar_core.js)을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.' });
     }
     function ptRun() {
       if (!hasAdmin() || PT.busy) return;
       var inp = ptEl('ptSymbol');
       var sym = String((inp && inp.value) || '').trim() || D.sym || (D.data && D.data.symbol) || (S.report && S.report.symbol) || '';
       if (!sym) { toast('모의 트레이딩할 종목을 입력해 주세요(예: 005930 · NVDA).'); return; }
+      if (!(window.DJS_STANDALONE && window.DJS_STANDALONE.isReady())) { toast('독립 레이더 엔진을 불러오지 못했습니다.'); return; }
       PT.busy = true;
       var out = ptEl('ptOut'), btn = ptEl('ptRun');
-      if (out && !PT.data) out.innerHTML = '<div class="panel panel-pad muted sm">🤖 7역할이 교차 검증 중입니다 — 시장 · 차트 · 수급 · 타임머신 10,000회 · 리스크 한도…</div>';
+      if (out && !PT.data) out.innerHTML = '<div class="panel panel-pad muted sm">🤖 독립 엔진이 이 종목 하나로 7역할 모의 라운드를 실행 중입니다…</div>';
       if (btn) { btn.disabled = true; btn.textContent = '계산 중…'; }
       function done() { PT.busy = false; if (btn) { btn.disabled = false; btn.textContent = '🤖 모의 라운드 실행'; } }
-      token().then(function (t) {
-        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
-        return post('api/desk/paper-trade/run', { symbol: sym });
-      }).then(function (d) {
+      window.DJS_STANDALONE.runSymbol(sym).then(function (res) {
         done();
-        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 필요합니다.'); }
-        if (d && d.ok && d.round) { if (inp) inp.value = d.round.symbol || sym; PT.loaded = true; }
-        ptRender(d);
+        if (res && res.ok === false) { ptAutoRender({ ok: false, error: res.error || '실행하지 못했습니다.' }); return; }
+        PT.loaded = true;
+        ptAutoRender(window.DJS_STANDALONE.getPayload());
       }).catch(function (e) {
         done();
-        ptRender({ ok: false, error: (e && e.message) || '네트워크 오류가 발생했습니다.' });
+        ptAutoRender({ ok: false, error: (e && e.message) || '네트워크 오류가 발생했습니다.' });
       });
     }
     function ptReset() {
       if (!hasAdmin() || PT.busy) return;
-      if (typeof window.confirm === 'function' && !window.confirm('가상 원장을 초기 가상 자본 1,000만 원으로 초기화할까요? 가상 기록만 지워지며 실거래·계좌와 무관합니다.')) return;
-      PT.busy = true;
-      var btn = ptEl('ptReset');
-      if (btn) btn.disabled = true;
-      function done() { PT.busy = false; if (btn) btn.disabled = false; }
-      token().then(function (t) {
-        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
-        return post('api/desk/paper-trade/reset', {});
-      }).then(function (d) {
-        done();
-        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 필요합니다.'); }
-        ptRender(d);
-      }).catch(function (e) {
-        done();
-        ptRender({ ok: false, error: (e && e.message) || '초기화에 실패했습니다.' });
-      });
+      if (window.DJS_STANDALONE && window.DJS_STANDALONE.reset) { window.DJS_STANDALONE.reset(); return; }
+      toast('독립 레이더 엔진을 불러오지 못했습니다.');
     }
 
     /* ── ⚡ 원클릭 자동 스캔 + 자동 정리 (2026-12-22) ──
@@ -3682,41 +3664,23 @@
     }
     function ptAutoRun() {
       if (!hasAdmin() || PT.busy) return;
-      var btn = ptEl('ptAutoRun'), out = ptEl('ptOut');
-      var market = (ptEl('ptMarket') && ptEl('ptMarket').value) || 'ALL';
-      var top = parseFloat((ptEl('ptTopPct') && ptEl('ptTopPct').value) || '5');
-      var stop = parseFloat((ptEl('ptStopPct') && ptEl('ptStopPct').value) || '-5');
-      var trail = parseFloat((ptEl('ptTrailPct') && ptEl('ptTrailPct').value) || '3');
-      var pick = parseInt((ptEl('ptMaxPick') && ptEl('ptMaxPick').value) || '6', 10);
-      if (!(top > 0)) top = 5;
-      if (!(stop < 0)) stop = -Math.abs(stop || 5);
-      if (!(trail > 0)) trail = 3;
-      if (!(pick >= 1)) pick = 6;
-      PT.busy = true;
-      if (btn) { btn.disabled = true; btn.textContent = '⚡ 시장 전체 스캔 중…'; }
-      try { if (window.DJS_RADAR) window.DJS_RADAR.scanStart(market); } catch (e0) {}
-      if (out) out.innerHTML = '<div class="panel panel-pad muted sm">⚡ 시장 전체를 스캔하고 있습니다 — 한국·미국 후보 수집 → 7역할·타임머신 10,000회 검증 → 가상 진입·자동 정리… (수십 초 걸릴 수 있습니다)</div>';
-      function done() { PT.busy = false; if (btn) { btn.disabled = false; btn.textContent = '⚡ 전체 시장 자동 스캔 + 자동 정리 실행'; } }
-      function call(tok) {
-        var ctl = new AbortController();
-        var timer = setTimeout(function () { ctl.abort(); }, 115000);
-        var h = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Cache-Control': 'no-store' };
-        if (tok) h['X-Desk-Token'] = tok;
-        var body = { market: market, max_pick: pick, top_pct: top, stop_pct: stop, trail_pct: trail };
-        return fetch(withDev('api/desk/paper-trade/auto-cycle'), { method: 'POST', headers: h, body: JSON.stringify(body), signal: ctl.signal })
-          .then(function (r) { return r.json(); })
-          .finally(function () { clearTimeout(timer); });
+      if (!(window.DJS_STANDALONE && window.DJS_STANDALONE.isReady())) {
+        ptAutoRender({ ok: false, error: '독립 레이더 엔진(radar_core.js)을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.' });
+        return;
       }
-      token().then(function (t) {
-        if (!t) throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.');
-        return call(t);
-      }).then(function (d) {
-        done();
-        if (d && d.adminOnly) { D.tok = ''; D.exp = 0; throw new Error('관리자 인증이 만료되었습니다. 다시 인증해 주세요.'); }
-        if (d && d.ok) { PT.loaded = true; ptAutoRender(d); }
-        else ptAutoRender({ ok: false, error: (d && d.error) || '자동 스캔 결과를 불러오지 못했습니다.' });
+      PT.busy = true;
+      var btn = ptEl('ptAutoRun'), out = ptEl('ptOut');
+      if (btn) { btn.disabled = true; btn.textContent = '⚡ 독립 엔진 스캔 중…'; }
+      if (out) out.innerHTML = '<div class="panel panel-pad muted sm">⚡ 독립 엔진이 공개 시세 스냅샷으로 7역할 스캔 + 가상 진입·정리를 실행 중입니다… (donjul-api 호출 0회 · 1~2초)</div>';
+      window.DJS_STANDALONE.runOnce('manual').then(function (res) {
+        PT.busy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ 지금 1회 스캔 + 자동 정리 실행'; }
+        if (res && res.ok === false) { ptAutoRender({ ok: false, error: res.error || '스캔 결과를 불러오지 못했습니다.' }); return; }
+        PT.loaded = true;
+        ptAutoRender(window.DJS_STANDALONE.getPayload());
       }).catch(function (e) {
-        done();
+        PT.busy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ 지금 1회 스캔 + 자동 정리 실행'; }
         ptAutoRender({ ok: false, error: (e && e.message) || '네트워크 오류가 발생했습니다.' });
       });
     }
