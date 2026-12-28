@@ -1,5 +1,5 @@
 {
-  "v": "20261228d",
+  "v": "20261228e",
   "at": "2026-12-28",
   "timemachine": "⏳ 타임머신 10,000회 — 관리자 전용(8대 에이전트 교차 분석실): 60일 실제 일봉 변동성 백테스트 + 몬테카를로 10,000회 · 상단 목표 도달 확률(빨강) vs 하단 기준 도달 확률(파랑) · 소요 일수 분포 · 11단계 점검 · 투자 권유 아님(점검용) · /api/desk/timemachine",
   "paperTrading": "🛰️ 돈줄스캐너 모의투자·원형 다중 AI 레이더 — 독립 24시간 엔진(donjul-radar-engine) 전용 · 가상 1,000만 원 · 7역할 교차 스캔 · 실주문 0건 · donjul-api 호출 0회 · 영구 보존(localStorage donjul_radar_ledger_v2 + 서버 원장 ledger.json 병합)",

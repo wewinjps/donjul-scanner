@@ -366,7 +366,10 @@
     if (S.ledger) return Promise.resolve(S.ledger);
     var local = C.loadLocalLedger();
     if (local) {
-      S.ledger = local; C.applySettingsToLedger(S.ledger, S.settings); C.saveLocalLedger(S.ledger);
+      S.ledger = local;
+      var beforeSt = JSON.stringify(S.ledger.settings || {});
+      C.applySettingsToLedger(S.ledger, S.settings);
+      if (JSON.stringify(S.ledger.settings || {}) !== beforeSt) C.saveLocalLedger(S.ledger);   // 변경 있을 때만 저장(타 탭 소음 방지)
       return Promise.resolve(S.ledger);
     }
     S.ledger = C.freshLedger(S.settings);
@@ -775,26 +778,33 @@
     var a = document.activeElement;
     return !!(a && a.tagName === 'INPUT' && a.closest && a.closest('.sa-money, #ptPanel'));
   }
+  function rtKey(r) {
+    r = r || {};
+    return [r.auto_running ? 1 : 0, r.mode || '', Number(r.cycle_done) || 0, Number(r.cycle_target) || 0, r.owner_id || ''].join('|');
+  }
   function syncFromStorage() {
     if (!S.ledger) return;
     var s = C.loadSettings();
     var led = C.loadLocalLedger();
-    var changed = false;
+    var dataChanged = false, rtChanged = false;
     if (led && ledgerSig(led) !== ledgerSig(S.ledger)) {
       S.ledger = led;
       C.applySettingsToLedger(S.ledger, s);
-      changed = true;
+      dataChanged = true;
     }
     if (JSON.stringify(s) !== JSON.stringify(S.settings)) {
       S.settings = s;
       if (!editingInputs()) applySettingsToInputs(s);
-      changed = true;
+      dataChanged = true;
     }
     var rt = loadRuntime();
-    if (JSON.stringify(rt) !== JSON.stringify(S.runtime)) { S.runtime = rt; changed = true; }
-    if (changed) {
+    if (rtKey(rt) !== rtKey(S.runtime)) rtChanged = true;
+    if (JSON.stringify(rt) !== JSON.stringify(S.runtime)) S.runtime = rt;
+    if (dataChanged) {
       refreshFromLedger(); renderPresets(); renderCapNote();
       toast('🔄 다른 탭(홈피↔앱) 변경을 즉시 반영했습니다 — 시작 자본 ' + capKo((S.ledger || {}).capital_krw) + ' · 누적 ' + ((S.ledger || {}).total_runs || 0) + '회');
+    } else if (rtChanged) {
+      renderProgress(); renderControl();
     } else {
       renderProgress(); renderControl(); renderCapNote();
     }
@@ -827,7 +837,11 @@
       loadServerLedger();
       var led = S.ledger;
       // 사용자 입력값(S.settings)이 원장 설정보다 우선 — 입력을 되돌리지 않는다
-      if (led) { C.applySettingsToLedger(led, S.settings); C.saveLocalLedger(led); }
+      if (led) {
+        var beforeSt = JSON.stringify(led.settings || {});
+        C.applySettingsToLedger(led, S.settings);
+        if (JSON.stringify(led.settings || {}) !== beforeSt) C.saveLocalLedger(led);
+      }
       applySettingsToInputs(S.settings);
       refreshFromLedger();
       if (S.runtime.auto_running) {

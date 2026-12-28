@@ -3350,6 +3350,7 @@
     function ptEl(id) { return document.getElementById(id); }
     function ptNum(v, d) { return (v == null || isNaN(Number(v))) ? '–' : numTx(Number(v), d == null ? 1 : d); }
     function ptWon(v) { return (v == null || isNaN(Number(v))) ? '–' : (Math.round(Number(v)).toLocaleString('ko-KR') + '원'); }
+    function ptCapKo(v) { var n = Math.round(Number(v) || 0); if (n <= 0) return '0원'; if (n % 10000 !== 0) return n.toLocaleString('ko-KR') + '원'; var e = Math.floor(n / 100000000), m = Math.round((n % 100000000) / 10000); if (e > 0 && m === 0) return e + '억 원'; if (e > 0) return e + '억 ' + m.toLocaleString('ko-KR') + '만 원'; return m.toLocaleString('ko-KR') + '만 원'; }
     function ptPct(v, d) {
       if (v == null || isNaN(Number(v))) return '–';
       var n = Number(v);
@@ -3366,7 +3367,7 @@
       var rc = ret > 0 ? 'var(--up)' : ret < 0 ? 'var(--down)' : 'var(--watch)';
       var win = pf.winRatePct == null ? '–' : Number(pf.winRatePct).toFixed(1) + '%';
       return '<div class="tm-cards pt-cards">' +
-        '<div class="tm-card"><em>가상 자산 (시작 1,000만 원)</em><b>' + ptWon(pf.equityKrw) + '</b>' +
+        '<div class="tm-card"><em>가상 자산 (시작 ' + ptCapKo(pf.capitalKrw) + ')</em><b>' + ptWon(pf.equityKrw) + '</b>' +
           '<small>가상 현금 ' + ptWon(pf.cashKrw) + ' · 투입 ' + ptWon(pf.investedKrw) + ' (' + ptNum(pf.exposurePct, 1) + '%)</small></div>' +
         '<div class="tm-card"><em>가상 수익률</em><b style="color:' + rc + '">' + ptPct(pf.netPnlPct, 2) + '</b>' +
           '<small>평가 손익 ' + ptWon(pf.netPnlKrw) + ' · 누적 가상 비용 ' + ptWon(pf.feesKrw) + '</small></div>' +
