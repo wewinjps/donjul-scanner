@@ -42,7 +42,7 @@
 <script src="invite-gate.js?v=3.9.13"></script>
 <script src="admin-install.js?v=20261212c" defer></script>
 <title>돈줄스캐너</title>
-<link rel="stylesheet" href="styles.css?v=3.10.0">
+<link rel="stylesheet" href="styles.css?v=3.10.1">
 <link rel="stylesheet" href="standalone.css?v=3.9.9">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=20261212c">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261212c">
@@ -420,7 +420,7 @@
         <button type="button" data-jk="desk" role="tab" aria-selected="false">🧠 8대 에이전트</button>
       </div>
       <!-- ═══ 4-D. ⚡ 원클릭 자동 스캔·자동 정리 + 🤖 7역할 모의 트레이딩 팀 (가상 0원 리스크 · 실거래 아님) — 관리자 전용 · 일반 화면 비노출 ═══ -->
-      <div class="tm-wrap pt-wrap" id="ptPanel">
+      <div class="tm-wrap pt-wrap dlv-mode-live" id="ptPanel">
         <div class="dk-top" style="margin-bottom:8px">
           <div class="row wrap" style="gap:6px">
             <span class="chip amber">⚡ 원클릭 자동 스캔·자동 정리 + 🤖 7역할 모의 트레이딩 팀</span>
@@ -566,6 +566,15 @@
             </div>
           </details>
         </div>
+        <!-- ═══ 🌐 24시간 실측 원장 대시보드 (2027-01-01) — GitHub Actions · donjul-radar-engine 원장 직결 · 기본 뷰 · 실돈 0원 ═══ -->
+        <div class="dlv-switch" id="dlvSwitch" role="tablist" aria-label="모의투자 원장 보기 전환">
+          <button type="button" class="dlv-tab on" id="dlvTabLive" data-dlv="live" role="tab" aria-selected="true">🌐 24시간 원장</button>
+          <button type="button" class="dlv-tab" id="dlvTabLocal" data-dlv="local" role="tab" aria-selected="false">🧪 로컬 빠른 테스트</button>
+          <button type="button" class="dlv-refresh" id="dlvRefresh" aria-label="24시간 원장 새로고침" title="24시간 원장 새로고침">🔄</button>
+        </div>
+        <section class="dlv" id="dlvLive" aria-label="24시간 실측 원장">
+          <div class="dlv-loading">🌐 24시간 실측 원장(불러오는 중…) — GitHub Actions가 30분마다 갱신하는 가상 원장을 읽습니다.</div>
+        </section>
         <!-- ═══ 🛰️ 원형 다중 AI 레이더 관제 (2026-12-27) — 가상 1,000만 원 모의투자 · 실돈 0원 · 출금 권한 0건 ═══ -->
         <section class="rdr" id="ptRadar" aria-label="원형 다중 AI 레이더 모의투자 관제">
           <div class="rdr-bar">
@@ -1015,11 +1024,12 @@
 (function () {
   if (document.documentElement.classList.contains('djs-locked')) return;
   document.write('<scr' + 'ipt src="bridge.js?v=3.9.10"></scr' + 'ipt>');
-  document.write('<scr' + 'ipt src="app.js?v=3.10.4"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="app.js?v=3.10.5"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar.js?v=3.11.2"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar_core.js?v=1.1.4"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar_sync.js?v=1.0.0"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="radar-standalone.js?v=1.1.4"></scr' + 'ipt>');
+  document.write('<scr' + 'ipt src="ledger-live.js?v=1.0.0"></scr' + 'ipt>');
   document.write('<scr' + 'ipt src="admin-room.js?v=3.9.10"></scr' + 'ipt>');
 })();
 </script>

@@ -6643,8 +6643,9 @@ function sha256(ascii) {
         ".ccs-gatest{margin-top:8px;font-size:11px;color:#B4461F;min-height:14px;line-height:1.4}",
         ".ccs-adm{position:absolute;inset:0;z-index:38;display:none;flex-direction:column;background:var(--ccs-card,#fff);color:var(--ccs-ink,#14211B);overflow:hidden}",
         ".ccs-adm.on{display:flex}",
-        ".ccs-admtabs{display:flex;gap:4px;padding:7px 9px;border-bottom:1px solid var(--ccs-line,#E3DAC7);flex:0 0 auto;background:var(--ccs-card,#fff)}",
-        ".ccs-admtabs button{flex:1;height:30px;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:9px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;margin:0;padding:0}",
+        ".ccs-admtabs{display:flex;gap:4px;padding:7px 8px;border-bottom:1px solid var(--ccs-line,#E3DAC7);flex:0 0 auto;background:var(--ccs-card,#fff);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}",
+        ".ccs-admtabs::-webkit-scrollbar{display:none}",
+        ".ccs-admtabs button{flex:1 0 auto;min-width:0;height:30px;border:1px solid var(--ccs-line,#E3DAC7);background:var(--ccs-soft,#F7F3E9);color:var(--ccs-ink,#14211B);border-radius:9px;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer;margin:0;padding:0 7px;white-space:nowrap;letter-spacing:-.03em}",
         ".ccs-admbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}",
         ".ccs-admsec{display:none;padding:11px 12px calc(18px + env(safe-area-inset-bottom))}",
         ".ccs-admsec.on{display:block}",
@@ -6902,6 +6903,7 @@ function sha256(ascii) {
           tab = b.getAttribute("data-at");
           $$("[data-at]", view).forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
           $$("[data-as]", view).forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-as") === tab); });
+          if (tab === "pt") { try { if (window.DJS_LIVE_LEDGER && window.DJS_LIVE_LEDGER.open) window.DJS_LIVE_LEDGER.open(); } catch (eL) {} }
         });
       });
 
@@ -6966,16 +6968,18 @@ function sha256(ascii) {
       if (!sec) return;
       sec.innerHTML =
         '<div class="ccs-admsec2">' +
-        '<div class="ccs-admh">🤖 모의투자 — 7역할 AI 모의 트레이딩 · ⚡ 원클릭 자동 스캔</div>' +
+        '<div class="ccs-admh">🤖 모의투자 — 🌐 24시간 실측 원장 · 7역할 AI 모의 트레이딩</div>' +
         '<div class="ccs-admlog" style="white-space:normal;line-height:1.65">가상 1,000만 원 원장만 갱신합니다. <b>실주문 0건 · 계좌 연동 0건 · 출금 권한 없음</b> · ' +
         '빨강(상승 우위) / 파랑(하락 우위) / 중립 · 진입·정리는 모두 가상 · 점검용(투자 권유 아님).<br>' +
-        '아래 <b>⚡ 전체 시장 자동 스캔 + 자동 정리 실행</b> 버튼 하나로 한국·미국 후보를 스캔 → 7역할·타임머신 10,000회 교차 검증 → ' +
-        '가격 구간 → 가상 진입 → 상단 목표·하단 기준·추적 도달 시 자동 가상 정리까지 실행합니다.</div>' +
+        '맨 위 <b>🌐 24시간 원장</b>은 GitHub Actions가 30분마다 무인 갱신하는 <b>실측 가상 원장(donjul-radar-engine)</b>을 그대로 읽어 — ' +
+        '총 자산·수익률·실행 회차·승률/MDD·30일 검증 진행·일별/월별·보유·청산·자산 곡선을 보여 줍니다.<br>' +
+        '<b>🧪 로컬 빠른 테스트</b>로 바꾸면 이 기기에서 7역할·타임머신 10,000회 스캔을 바로 돌려 볼 수 있습니다.</div>' +
         '<div class="ccs-admacts"><button type="button" class="p" id="admPtDesk">🖥️ 분석실에서 크게 보기</button></div>' +
         '</div>';
       takePtPanel(sec);
       var b = $("#admPtDesk", sec);
       if (b) b.addEventListener("click", function () { leaveToDesk(); });
+      try { if (window.DJS_LIVE_LEDGER && window.DJS_LIVE_LEDGER.open) window.DJS_LIVE_LEDGER.open(); } catch (eL) {}
       try { if (typeof DESK !== "undefined" && DESK && DESK.ptLoad) DESK.ptLoad(); } catch (e) {}
     }
 
